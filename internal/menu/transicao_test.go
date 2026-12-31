@@ -37,18 +37,24 @@ func TestTrocaDeTelaVarreDeCimaParaBaixo(t *testing.T) {
 	}
 }
 
-func TestMudarDeHumorPassaPorUmaPiscada(t *testing.T) {
-	m := esperar(modelo{}, 10)
+func TestMudarDeHumorAosPoucos(t *testing.T) {
+	m := esperar(modelo{}, 20)
 	m, _ = enviar(m, cima) // Play → Exit: Focada → Triste
+	for quadros, quer := range map[int]float64{0: 0, quadrosHumor / 2: 0.5, quadrosHumor: 1, 3 * quadrosHumor: 1} {
+		r := esperar(m, quadros).cenaAtual().rosto
+		if r.Antes != personagem.Focada || r.Humor != personagem.Triste || r.Mudanca != quer {
+			t.Errorf("depois de %d quadros: %+v, quer a mudança em %v", quadros, r, quer)
+		}
+	}
 
-	if c := m.cenaAtual(); c.humor != personagem.Focada || !c.piscando {
-		t.Errorf("no começo: %v, piscando %v; quer Focada de olhos fechados", c.humor, c.piscando)
-	}
-	if c := esperar(m, quadrosHumor/2).cenaAtual(); c.humor != personagem.Triste || !c.piscando {
-		t.Errorf("no meio: %v, piscando %v; quer Triste de olhos fechados", c.humor, c.piscando)
-	}
-	if c := esperar(m, quadrosHumor).cenaAtual(); c.humor != personagem.Triste || c.piscando {
-		t.Errorf("no fim: %v, piscando %v; quer Triste de olhos abertos", c.humor, c.piscando)
+	// Mudar de novo no meio continua de onde os olhos estavam.
+	for quadros, quer := range map[int]personagem.Rosto{
+		2: {Antes: personagem.Focada, Humor: personagem.Focada, Mudanca: 0.2},
+		8: {Antes: personagem.Triste, Humor: personagem.Focada, Mudanca: 0.2},
+	} {
+		if n, _ := enviar(esperar(m, quadros), baixo); n.cenaAtual().rosto != quer {
+			t.Errorf("com %d quadros: %+v, quer %+v", quadros, n.cenaAtual().rosto, quer)
+		}
 	}
 }
 
@@ -61,5 +67,39 @@ func TestFalaEDigitada(t *testing.T) {
 	}
 	if c := esperar(m, 30).cenaAtual(); c.fala != inteira {
 		t.Errorf("no fim: %q, quer %q", c.fala, inteira)
+	}
+}
+
+func TestComentarios(t *testing.T) {
+	m := comRequisicoes(nil, "A", "B")
+	x := letras("x")
+	m, _ = enviar(m, enter, x, x)
+	if h, _ := m.reacao(); h != personagem.Triste || len(m.lista) != 1 {
+		t.Errorf("ao apagar: %v, %d na lista; quer Triste", h, len(m.lista))
+	}
+	if n, _ := enviar(m, baixo); n.comentando() {
+		t.Error("a próxima tecla deveria encerrar o comentário")
+	}
+	m, _ = enviar(m, enter, letras("e"), letras("2"), tea.KeyMsg{Type: tea.KeyCtrlS})
+	if h, _ := m.reacao(); h != personagem.Feliz || m.atual != telaRequisicoes {
+		t.Errorf("ao salvar: %v na tela %v (aviso %q); quer Feliz", h, m.atual, m.aviso)
+	}
+}
+
+// Uma API que falha de vez em quando não pode fazer o rosto tremer.
+func TestExpressaoDoTesteMudaUmaVezPorSegundo(t *testing.T) {
+	m, falso, _ := nosDetalhes("http://localhost")
+	m.noTeste = botaoIniciar
+	m, _ = enviar(m, enter)
+	mudancas, antes := 0, personagem.Focada
+	for i := range 100 { // 5 segundos
+		falso.resumo.Concluidas, falso.resumo.PorCodigo = 100, map[int]int{200: 100 - 20*(i%2), 500: 20 * (i % 2)}
+		m, _ = enviar(m, quadroMsg{})
+		if h, _ := m.reacao(); h != antes {
+			mudancas, antes = mudancas+1, h
+		}
+	}
+	if mudancas > 5 {
+		t.Errorf("mudou %d vezes em 5 segundos", mudancas)
 	}
 }

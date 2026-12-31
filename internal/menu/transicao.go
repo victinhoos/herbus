@@ -11,9 +11,10 @@ import (
 // Duração das transições, em quadros da animação. Elas nunca atrasam o teclado: o
 // estado muda na hora, e só o desenho leva um tempo para acompanhar.
 const (
-	quadrosTroca    = int(400 * time.Millisecond / intervalo) // de tela, cor ou fonte
-	quadrosHumor    = int(200 * time.Millisecond / intervalo) // olhos fechados ao mudar de expressão
-	letrasPorQuadro = 2                                       // ao digitar a fala
+	quadrosTroca    = int(400 * time.Millisecond / intervalo)  // de tela, cor ou fonte
+	quadrosHumor    = int(500 * time.Millisecond / intervalo)  // de uma expressão para outra
+	quadrosDormir   = int(1500 * time.Millisecond / intervalo) // o sono chega devagar
+	letrasPorQuadro = 2                                        // ao digitar a fala
 )
 
 // transicoes guarda de onde cada mudança partiu e em que quadro ela começou.
@@ -36,7 +37,7 @@ func (m modelo) animar(antes modelo) modelo {
 	humorAntes, falaAntes := antes.reacao()
 	humor, fala := m.reacao()
 	if humor != humorAntes {
-		m.humorAntes, m.inicioHumor = humorAntes, m.quadro
+		m = m.mudarHumor(humorAntes, humor)
 	}
 	if fala != falaAntes {
 		m.inicioFala = m.quadro
@@ -44,24 +45,40 @@ func (m modelo) animar(antes modelo) modelo {
 	return m
 }
 
-// cena é como a personagem aparece em um quadro.
-type cena struct {
-	humor    personagem.Humor
-	piscando bool
-	fala     string
+// mudarHumor começa a ir para a expressão nova. Se a mudança anterior ainda estava no
+// meio, continua com os olhos na mesma abertura, para o rosto não pular.
+func (m modelo) mudarHumor(antes, novo personagem.Humor) modelo {
+	feito := m.mudanca(antes)
+	if feito >= 0.5 {
+		m.humorAntes, feito = antes, 1-feito
+	}
+	m.inicioHumor = m.quadro - int(math.Round(feito*float64(quadrosAte(novo))))
+	return m
 }
 
-// cenaAtual aplica as transições da personagem: ela fecha os olhos com a expressão
-// antiga e abre com a nova, enquanto a fala é digitada.
+func quadrosAte(h personagem.Humor) int {
+	if h == personagem.Dormindo {
+		return quadrosDormir
+	}
+	return quadrosHumor
+}
+
+// mudanca vai de 0 a 1 enquanto o rosto chega à expressão.
+func (m modelo) mudanca(h personagem.Humor) float64 {
+	return min(1, float64(m.quadro-m.inicioHumor)/float64(quadrosAte(h)))
+}
+
+// cena é como a personagem aparece em um quadro.
+type cena struct {
+	rosto personagem.Rosto
+	fala  string
+}
+
+// cenaAtual aplica as transições da personagem: o rosto muda aos poucos, enquanto a
+// fala é digitada.
 func (m modelo) cenaAtual() cena {
 	humor, fala := m.reacao()
-	c := cena{humor, m.piscando(), fala}
-	if passados := m.quadro - m.inicioHumor; passados < quadrosHumor {
-		c.piscando = true
-		if passados < quadrosHumor/2 {
-			c.humor = m.humorAntes
-		}
-	}
+	c := cena{rosto: personagem.Rosto{Humor: humor, Antes: m.humorAntes, Mudanca: m.mudanca(humor), Fechando: m.piscada()}}
 	letras := []rune(fala)
 	c.fala = string(letras[:min(len(letras), (m.quadro-m.inicioFala)*letrasPorQuadro)])
 	return c

@@ -93,6 +93,8 @@ func TestReacaoAoTeste(t *testing.T) {
 		{personagem.Focada, carga.Resumo{}},
 		{personagem.Focada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}}},
 		{personagem.Feliz, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Acabou: true}},
+		{personagem.Feliz, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Decorrido: embalo}},
+		{personagem.Preocupada, carga.Resumo{Concluidas: 90, PorCodigo: map[int]int{200: 88, 500: 2}, Decorrido: embalo}},
 		{personagem.Assustada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 5, 404: 4}, Acabou: true}},
 		{personagem.Preocupada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Media: 2 * time.Second}},
 		{personagem.Triste, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{0: 9}, SemRespostaJa: 9}},
@@ -100,7 +102,7 @@ func TestReacaoAoTeste(t *testing.T) {
 	}
 	for _, c := range casos {
 		m := modelo{atual: telaTeste, quadro: quadrosSono + 1}
-		m.resumo = c.r
+		m.visto = c.r
 		if h, _ := m.reacao(); h != c.quer {
 			t.Errorf("%+v: %v, quer %v", c.r, h, c.quer)
 		}

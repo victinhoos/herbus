@@ -41,7 +41,7 @@ func (m modelo) desenhar(c cena) string {
 		saida = lipgloss.JoinVertical(lipgloss.Center, emCima, "", saida)
 	}
 
-	arte := personagem.Desenhar(c.humor, c.piscando, m.segundos(), livre, m.altura)
+	arte := personagem.Desenhar(c.rosto, m.segundos(), livre, m.altura)
 	if arte != "" {
 		arte = lipgloss.Place(livre, m.altura, lipgloss.Left, lipgloss.Center, arte)
 		espaco := strings.Repeat(" ", espacoEntre)

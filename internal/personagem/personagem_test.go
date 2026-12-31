@@ -11,7 +11,7 @@ func TestCadaHumorTemDesenhoETextoProprios(t *testing.T) {
 	for _, linhas := range []int{13, 16, 24, 45} {
 		vistos := map[string]Humor{}
 		for h := range totalHumores {
-			arte := Desenhar(h, false, 0, 200, linhas)
+			arte := Desenhar(Parada(h), 0, 200, linhas)
 			if outro, ok := vistos[arte]; ok {
 				t.Errorf("com %d linhas, %v e %v são iguais", linhas, h, outro)
 			}
@@ -28,7 +28,7 @@ func TestNuncaPassaDoEspaco(t *testing.T) {
 		t.Run(fmt.Sprintf("%d linhas", linhas), func(t *testing.T) {
 			t.Parallel() // são muitos tamanhos: cada altura roda em paralelo
 			for colunas := range 130 {
-				arte := Desenhar(Neutra, false, 0, colunas, linhas)
+				arte := Desenhar(Parada(Neutra), 0, colunas, linhas)
 				if arte == "" {
 					continue
 				}
@@ -43,7 +43,9 @@ func TestNuncaPassaDoEspaco(t *testing.T) {
 
 func TestPiscar(t *testing.T) {
 	for h := range totalHumores {
-		mudou := Desenhar(h, false, 0, 200, 16) != Desenhar(h, true, 0, 200, 16)
+		piscando := Parada(h)
+		piscando.Fechando = 1
+		mudou := Desenhar(Parada(h), 0, 200, 16) != Desenhar(piscando, 0, 200, 16)
 		if quer := !expressoes[h].olhosFechados; mudou != quer {
 			t.Errorf("%v: piscar mudou o desenho = %v, quer %v", h, mudou, quer)
 		}
@@ -53,7 +55,7 @@ func TestPiscar(t *testing.T) {
 // O vento mexe no cabelo, mas não pode deformar o rosto.
 func TestVentoSoMexeNoCabelo(t *testing.T) {
 	const colunas, linhas = 111, 16
-	antes, depois := Desenhar(Neutra, false, 0, colunas, linhas), Desenhar(Neutra, false, 1, colunas, linhas)
+	antes, depois := Desenhar(Parada(Neutra), 0, colunas, linhas), Desenhar(Parada(Neutra), 1, colunas, linhas)
 	if antes == depois {
 		t.Fatal("o cabelo deveria ter balançado")
 	}
@@ -74,6 +76,30 @@ func TestVentoSoMexeNoCabelo(t *testing.T) {
 
 func BenchmarkDesenhar(b *testing.B) {
 	for i := range b.N {
-		Desenhar(Neutra, false, float64(i)/10, 160, 60)
+		Desenhar(Parada(Neutra), float64(i)/10, 160, 60)
+	}
+}
+
+// A mudança parte exatamente do rosto antigo, chega exatamente no novo e passa por
+// desenhos que não são nenhum dos dois.
+func TestMudarDeExpressao(t *testing.T) {
+	desenho := func(r Rosto) string { return Desenhar(r, 0, 200, 40) }
+	for a := range totalHumores {
+		for b := range totalHumores {
+			if a == b {
+				continue
+			}
+			velho, novo := desenho(Parada(a)), desenho(Parada(b))
+			if desenho(Rosto{Humor: b, Antes: a}) != velho || desenho(Rosto{Humor: b, Antes: a, Mudanca: 1}) != novo {
+				t.Errorf("%v → %v: as pontas deveriam ser iguais às expressões paradas", a, b)
+			}
+			passos := map[string]bool{velho: true, novo: true}
+			for _, f := range []float64{0.2, 0.35, 0.65, 0.8} {
+				passos[desenho(Rosto{Humor: b, Antes: a, Mudanca: f})] = true
+			}
+			if len(passos) < 5 {
+				t.Errorf("%v → %v: só %d desenhos diferentes", a, b, len(passos))
+			}
+		}
 	}
 }

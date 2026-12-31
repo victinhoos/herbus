@@ -28,7 +28,6 @@ const (
 	intervalo      = 50 * time.Millisecond
 	quadrosPiscar  = int(4 * time.Second / intervalo)        // tempo entre as piscadas
 	quadrosFechado = int(200 * time.Millisecond / intervalo) // olhos fechados em cada uma
-	quadrosSono    = int(30 * time.Second / intervalo)       // sem teclas, ela dorme
 )
 
 // tela indica o que está sendo mostrado no painel da esquerda.
@@ -58,7 +57,7 @@ type item struct {
 var itens = []item{
 	{"Play", telaRequisicoes, personagem.Focada, "Bora testar essa API?"},
 	{"Histórico", telaHistorico, personagem.Neutra, "Quer rever os testes?"},
-	{"Config", telaConfig, personagem.Neutra, "Vamos mudar o visual?"},
+	{"Config", telaConfig, personagem.Feliz, "Vamos mudar o visual?"},
 	{"Exit", telaSair, personagem.Triste, "Já vai embora?"},
 }
 
@@ -81,6 +80,7 @@ type modelo struct {
 	importacao
 	listaDeTags
 	transicoes
+	momento
 }
 
 // quadroMsg avisa que é hora de avançar a animação.
@@ -129,6 +129,9 @@ func (m modelo) Init() tea.Cmd { return proximoQuadro() }
 // Update trata um evento por vez e anima o que ele mudou.
 func (m modelo) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	novo, cmd := m.tratar(msg)
+	if _, tecla := msg.(tea.KeyMsg); tecla && m.dormindo() {
+		novo = novo.acordar()
+	}
 	return novo.animar(m), cmd
 }
 
@@ -140,11 +143,12 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 	case quadroMsg:
 		m.quadro++
 		if m.atual == telaTeste {
-			m.resumo = m.teste.Resumo()
+			m = m.acompanharTeste()
 		}
 		return m, proximoQuadro()
 	case tea.KeyMsg:
 		m.ultimaTecla = m.quadro
+		m.momento = momento{}
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
@@ -230,8 +234,12 @@ func (m modelo) reacao() (personagem.Humor, string) {
 		return m.galeria, m.galeria.Fala()
 	case m.atual == telaTeste: // antes do sono, porque um teste longo não pede teclas
 		return m.reacaoNoTeste()
-	case m.quadro-m.ultimaTecla >= quadrosSono:
+	case m.comentando():
+		return m.humorDoMomento, m.falaDoMomento
+	case m.dormindo():
 		return personagem.Dormindo, personagem.Dormindo.Fala()
+	case m.semTeclasPor(quadrosTedio):
+		return personagem.Preocupada, "Ainda está aí?"
 	case m.atual == telaConfig:
 		return m.reacaoNaConfig()
 	case m.atual == telaRequisicoes || m.atual == telaFormulario || m.atual == telaDetalhes,
@@ -243,9 +251,16 @@ func (m modelo) reacao() (personagem.Humor, string) {
 	}
 }
 
-// piscando fecha os olhos nos últimos quadros de cada ciclo.
-func (m modelo) piscando() bool {
-	return m.quadro%quadrosPiscar >= quadrosPiscar-quadrosFechado
+// piscada fecha os olhos nos últimos quadros de cada ciclo. No primeiro e no último
+// deles, a pálpebra está no meio do caminho.
+func (m modelo) piscada() float64 {
+	switch n := m.quadro%quadrosPiscar - (quadrosPiscar - quadrosFechado); {
+	case n < 0:
+		return 0
+	case n == 0 || n == quadrosFechado-1:
+		return 0.5
+	}
+	return 1
 }
 
 // segundos é o tempo de animação, que faz o cabelo balançar.

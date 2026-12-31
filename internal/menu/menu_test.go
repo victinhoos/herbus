@@ -78,6 +78,10 @@ func TestReacoes(t *testing.T) {
 	}
 
 	m, _ = enviar(m, baixo) // qualquer tecla acorda, e o cursor vai ao Play
+	if h, _ := m.reacao(); h != personagem.Assustada {
+		t.Errorf("ao acordar: %v, quer Assustada", h)
+	}
+	m = esperar(m, quadrosMomento)
 	if h, _ := m.reacao(); h != personagem.Focada {
 		t.Errorf("no Play: %v, quer Focada", h)
 	}

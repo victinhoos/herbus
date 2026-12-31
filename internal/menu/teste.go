@@ -62,6 +62,7 @@ type ensaio struct {
 
 	teste  Teste // nil antes do primeiro
 	resumo carga.Resumo
+	visto  carga.Resumo // o que a personagem já percebeu
 }
 
 func (m modelo) plano() carga.Plano {
@@ -116,7 +117,10 @@ func (m modelo) teclaNosDetalhes(tecla string) modelo {
 			break
 		}
 		i := m.escolhida
-		return m.guardar(slices.Delete(slices.Clone(m.lista), i, i+1), max(0, i-1))
+		if m = m.guardar(slices.Delete(slices.Clone(m.lista), i, i+1), max(0, i-1)); m.atual == telaRequisicoes {
+			m = m.comentar(personagem.Triste, "Lá se foi ela...")
+		}
+		return m
 	case "backspace":
 		if m.noTeste != botaoIniciar {
 			m.valores[m.noTeste] /= 10
@@ -182,10 +186,21 @@ func (m modelo) iniciarTeste(confirmado bool) modelo {
 		return m
 	}
 	m.teste, m.resumo, m.atual = teste, teste.Resumo(), telaTeste
+	m.visto = m.resumo
 	return m
 }
 
 // teclaNoTeste para o teste e, depois que ele acaba, volta para os detalhes.
+// acompanharTeste atualiza os números a cada quadro. A expressão muda no máximo uma vez
+// por segundo, para o rosto não tremer quando a API falha de vez em quando.
+func (m modelo) acompanharTeste() modelo {
+	m.resumo = m.teste.Resumo()
+	if m.resumo.Acabou || m.quadro%int(time.Second/intervalo) == 0 {
+		m.visto = m.resumo
+	}
+	return m
+}
+
 func (m modelo) teclaNoTeste(tecla string) modelo {
 	acabou := m.resumo.Acabou
 	switch tecla {
@@ -343,13 +358,14 @@ func comVirgula(n float64) string {
 }
 
 const (
-	quedaDaAPI    = 5           // falhas seguidas, depois de já ter respondido
-	respostaLenta = time.Second // em média
+	quedaDaAPI    = 5               // falhas seguidas, depois de já ter respondido
+	respostaLenta = time.Second     // em média
+	embalo        = 3 * time.Second // sem problemas, para ela relaxar
 )
 
 // reacaoNoTeste escolhe a expressão pelo que a API está fazendo.
 func (m modelo) reacaoNoTeste() (personagem.Humor, string) {
-	r := m.resumo
+	r := m.visto
 	humor := personagem.Focada
 	switch {
 	case r.Erro != nil:
@@ -362,10 +378,14 @@ func (m modelo) reacaoNoTeste() (personagem.Humor, string) {
 		humor = personagem.Assustada
 	case r.Media >= respostaLenta:
 		humor = personagem.Preocupada
+	case r.Erros() > 0 && 100*r.Erros() >= r.Concluidas:
+		return personagem.Preocupada, "Apareceram uns erros..."
 	case r.Parado:
 		return personagem.Neutra, "Paramos no meio."
 	case r.Acabou:
 		humor = personagem.Feliz
+	case r.Respondidas() > 0 && r.Decorrido >= embalo:
+		return personagem.Feliz, "Ela está aguentando bem!"
 	}
 	return humor, humor.Fala()
 }

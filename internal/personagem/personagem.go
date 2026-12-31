@@ -69,9 +69,8 @@ const (
 // Desenhar devolve a personagem no maior tamanho que cabe no espaço, medido em
 // caracteres, ou "" se o espaço for pequeno demais para ela ficar legível.
 //
-// Os segundos são o tempo da animação e movem o cabelo. Com piscando, os olhos
-// abertos aparecem fechados por um instante.
-func Desenhar(h Humor, piscando bool, segundos float64, colunas, linhas int) string {
+// Os segundos são o tempo da animação e movem o cabelo.
+func Desenhar(r Rosto, segundos float64, colunas, linhas int) string {
 	largura, altura := float64(colunas*braille.Largura), float64(linhas*braille.Altura) // em pontos
 
 	escala := min(largura/larguraTotal, altura/alturaTotal, escalaMaxima)
@@ -93,7 +92,7 @@ func Desenhar(h Humor, piscando bool, segundos float64, colunas, linhas int) str
 	t := novaTela(c, escala)
 	v := vento{segundos}
 	desenharPele(t)
-	desenharRosto(t, h, piscando, segundos)
+	desenharRosto(t, r, segundos)
 	desenharCabeloLongo(t, v)
 	desenharFranja(t, v)
 	t.limpar()

@@ -196,10 +196,18 @@ func (m modelo) salvarFormulario() modelo {
 	nova := slices.Clone(m.lista)
 	if m.criando() {
 		r = r.Completar(m.dados)
-		return m.guardar(append(nova, r), len(nova))
+		return m.guardar(append(nova, r), len(nova)).comemorar()
 	}
 	nova[m.escolhida] = r
-	return m.guardar(nova, m.escolhida)
+	return m.guardar(nova, m.escolhida).comemorar()
+}
+
+// comemorar vale só se deu para salvar.
+func (m modelo) comemorar() modelo {
+	if m.atual != telaRequisicoes {
+		return m
+	}
+	return m.comentar(personagem.Feliz, "Prontinho, salvei!")
 }
 
 // guardar salva a lista e volta para ela. Se não der, fica na mesma tela, para o

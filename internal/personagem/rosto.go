@@ -56,22 +56,3 @@ func desenharPele(t *tela) {
 	t.traco(folha(3.4), claro, golaLarga...)
 	t.poligono(claro, contornoDoRosto...)
 }
-
-func desenharRosto(t *tela, h Humor, piscando bool, segundos float64) {
-	e := expressoes[h]
-	olho := e.olho
-	if piscando && !e.olhosFechados {
-		olho = olhoFechado
-	}
-	for _, lado := range []plano{olhoPerto, olhoLonge} {
-		olho(t, lado)
-		if e.sobrancelha != nil {
-			t.traco(folha(2.6), escuro, lado.linha(e.sobrancelha...)...)
-		}
-	}
-	t.traco(afina(1.8, 0.4), escuro, nariz...)
-	e.boca(t)
-	if e.detalhe != nil {
-		e.detalhe(t, segundos)
-	}
-}
