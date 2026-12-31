@@ -28,7 +28,7 @@ func comRequisicoes(erro error, nomes ...string) modelo {
 func TestCriarRequisicao(t *testing.T) {
 	m := comRequisicoes(nil)
 	m, _ = enviar(m, enter, letras("jq"), letras("ek"), enter, direita, enter, // j, q, e, k são texto aqui
-		letras("http://localhost:8080"), enter, letras("X-Id: 1"), enter, letras("{\n\"a\": 1}"), enter, enter)
+		letras("http://localhost:8080"), enter, letras("X-Id: 1"), enter, letras("{\n\"a\": 1}"), enter, enter, enter)
 	if m.atual != telaRequisicoes || len(m.lista) != 1 {
 		t.Fatalf("tela %v, lista %+v, aviso %q", m.atual, m.lista, m.aviso)
 	}

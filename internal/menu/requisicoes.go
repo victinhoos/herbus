@@ -23,6 +23,7 @@ const (
 	campoURL
 	campoCabecalhos
 	campoCorpo
+	campoArquivos
 	botaoSalvar
 	totalCampos
 )
@@ -128,6 +129,7 @@ func (m modelo) abrirFormulario(r requisicao.Requisicao) modelo {
 		campoURL:        novoCampo(r.URL),
 		campoCabecalhos: novoCampo(requisicao.EscreverCabecalhos(r.Cabecalhos)),
 		campoCorpo:      novoCampo(corpo.String()),
+		campoArquivos:   novoCampo(requisicao.EscreverArquivos(r.Arquivos)),
 	}
 	m.comDados = r.Dados // o formulário não mexe no arquivo importado
 	m.metodo = max(0, slices.Index(requisicao.Metodos, r.Metodo))
@@ -144,6 +146,8 @@ func (m modelo) teclaNoFormulario(msg tea.KeyMsg) modelo {
 		return m
 	case "ctrl+t":
 		return m.abrirTags()
+	case "ctrl+o":
+		return m.abrirAnexar()
 	case "ctrl+s":
 		return m.salvarFormulario()
 	case "up", "shift+tab":
@@ -169,6 +173,8 @@ func (m modelo) teclaNoFormulario(msg tea.KeyMsg) modelo {
 		case tea.KeyLeft:
 			m.metodo = (m.metodo - 1 + total) % total
 		}
+	case campoArquivos:
+		m = m.teclaNosArquivos(msg)
 	default:
 		m.campos[m.foco] = m.campos[m.foco].tecla(msg)
 	}
@@ -188,7 +194,13 @@ func (m modelo) salvarFormulario() modelo {
 	}
 	var err error
 	if r.Cabecalhos, err = requisicao.LerCabecalhos(m.campos[campoCabecalhos].texto); err == nil {
+		r.Arquivos, err = requisicao.LerArquivos(m.campos[campoArquivos].texto)
+	}
+	if err == nil {
 		err = r.Validar()
+	}
+	if err == nil && len(r.Arquivos) > 0 {
+		_, err = m.lerAnexos(r.Arquivos)
 	}
 	if err != nil {
 		m.aviso = err.Error()
@@ -331,6 +343,7 @@ func (m modelo) verFormulario(t tema) string {
 		campoURL:        {"URL", "http://localhost:8080/usuarios"},
 		campoCabecalhos: {"Cabeçalhos", "Accept: text/html | X-Id: 1"},
 		campoCorpo:      {"Corpo", `{"email": "@aleatorio@outlook.com"}`},
+		campoArquivos:   {"Arquivo", "ctrl+o escolhe um PDF, foto..."},
 	}
 	largura := m.larguraDoTexto() - larguraDoRotulo
 	var linhas []string
@@ -352,6 +365,9 @@ func (m modelo) verFormulario(t tema) string {
 			}
 		default:
 			valor = m.campos[i].ver(t, largura, ativo, r.exemplo)
+			if i == campoArquivos && !ativo && m.campos[i].texto != "" {
+				valor = cortarInicio(m.campos[i].texto, largura) // o fim tem o nome do arquivo
+			}
 		}
 		rotulo := fmt.Sprintf("%-*s", larguraDoRotulo, r.nome)
 		if ativo {
@@ -373,6 +389,8 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Assustada, "Apagar? Aperte x de novo."
 	case m.confirmando:
 		return personagem.Assustada, "Não é local! Tem permissão?"
+	case m.atual == telaImportar && m.anexando:
+		return personagem.Neutra, "Qual arquivo vai junto?"
 	case m.atual == telaImportar:
 		return personagem.Neutra, "Qual .json ou .csv?"
 	case m.atual == telaRequisicoes && m.importou:
@@ -383,14 +401,22 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Focada, "Enter escreve no campo."
 	case m.atual == telaTags:
 		return personagem.Focada, "Cada envio usa um valor novo."
+	case m.atual == telaFormulario && m.foco == campoArquivos && m.campos[campoArquivos].texto == "":
+		return personagem.Focada, "ctrl+o escolhe um arquivo."
+	case m.atual == telaFormulario && m.foco == campoArquivos:
+		return personagem.Focada, "O nome antes do : é o campo."
 	case m.atual == telaFormulario && (m.foco == campoURL || m.foco == campoCabecalhos || m.foco == campoCorpo):
 		return personagem.Focada, "ctrl+t mostra as tags."
 	case m.atual == telaFormulario:
 		return personagem.Focada, "Como é essa chamada?"
+	case m.atual == telaDetalhes && m.erroAnexos != nil:
+		return personagem.Preocupada, m.erroAnexos.Error()
 	case m.atual == telaDetalhes && m.dados != nil && !m.lista[m.escolhida].UsaDados(m.dados):
 		return personagem.Preocupada, "Falta usar as tags: tecle e."
 	case m.atual == telaDetalhes && m.importou:
 		return personagem.Feliz, "Pronto, já pus os campos!"
+	case m.atual == telaDetalhes && m.plano().Pesado():
+		return personagem.Preocupada, fmt.Sprintf("São %s por segundo!", emBytes(m.plano().Peso()))
 	case m.atual == telaDetalhes && m.plano().Exagerado() && m.plano().Local():
 		return personagem.Preocupada, fmt.Sprintf("Mais de %d não é recomendado!", carga.Recomendado)
 	case m.atual == telaDetalhes && m.emGrupo():

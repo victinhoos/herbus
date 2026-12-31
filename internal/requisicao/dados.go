@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/url"
 	"os"
@@ -38,15 +39,17 @@ func LerDados(arquivo string) (Dados, error) {
 	return lerLinhas(conteudo)
 }
 
-func lerArquivo(arquivo string) ([]byte, error) {
+func lerArquivo(arquivo string) ([]byte, error) { return lerArquivoAte(arquivo, maximoDeDados) }
+
+func lerArquivoAte(arquivo string, maximo int64) ([]byte, error) {
 	info, err := os.Stat(arquivo)
 	switch {
 	case err != nil:
 		return nil, errors.New("Não achei esse arquivo.")
 	case !info.Mode().IsRegular():
 		return nil, errors.New("Isso não é um arquivo.")
-	case info.Size() > maximoDeDados:
-		return nil, errors.New("O arquivo passou de 50 MB.")
+	case info.Size() > maximo:
+		return nil, fmt.Errorf("O arquivo passou de %d MB.", maximo>>20)
 	}
 	conteudo, err := os.ReadFile(arquivo)
 	if err != nil {

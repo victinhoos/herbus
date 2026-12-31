@@ -7,7 +7,7 @@
 //
 // A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
 // e as transições em transicao.go. As telas do Play ficam em requisicoes.go,
-// importar.go, tags.go, juntas.go e teste.go. O Histórico fica em historico.go e grafico.go.
+// importar.go, anexos.go, tags.go, juntas.go e teste.go. O Histórico fica em historico.go e grafico.go.
 package menu
 
 import (
@@ -79,6 +79,7 @@ type modelo struct {
 	requisicoes
 	ensaio
 	importacao
+	anexacao
 	listaDeTags
 	transicoes
 	momento
@@ -105,8 +106,10 @@ type Dados struct {
 	EhExemplo         func(requisicao.Requisicao) bool // a que vem pronta não recebe arquivos
 	LerDados          func(arquivo string) (requisicao.Dados, error)
 	LerRequisicoes    func(arquivo string) ([]requisicao.Requisicao, error) // nil se for de dados
-	ListarPasta       func(pasta string) ([]requisicao.Item, error)
-	PastaInicial      string // onde a busca de arquivos começa
+	LerAnexos         func(arquivos map[string]string) ([]requisicao.Anexo, error)
+	ListarPasta       func(pasta string) ([]requisicao.Item, error) // só o que dá para importar
+	ListarArquivos    func(pasta string) ([]requisicao.Item, error) // todos, para anexar
+	PastaInicial      string                                        // onde a busca de arquivos começa
 }
 
 // Executar abre o menu e só retorna quando o usuário sai.
@@ -116,6 +119,7 @@ func Executar(d Dados) error {
 	inicial.iniciar, inicial.valores = d.IniciarTeste, valoresIniciais
 	inicial.ehExemplo, inicial.lerLista = d.EhExemplo, d.LerRequisicoes
 	inicial.lerDados, inicial.listarPasta, inicial.pastaInicial = d.LerDados, d.ListarPasta, d.PastaInicial
+	inicial.lerAnexos, inicial.listarArquivos = d.LerAnexos, d.ListarArquivos
 	inicial.listarTestes, inicial.lerTeste = d.ListarTestes, d.LerTeste
 	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
 	if err != nil {

@@ -54,7 +54,9 @@ func Iniciar() error {
 func rotas() http.Handler {
 	mux := http.NewServeMux()
 	// O {$} aceita só a raiz. Os outros caminhos respondem 404.
-	mux.HandleFunc("/{$}", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
+		// Sem ler o que chegou, o envio de um arquivo grande seria cortado no meio.
+		io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 100<<20))
 		io.WriteString(w, "Hello World\n")
 	})
 	return mux

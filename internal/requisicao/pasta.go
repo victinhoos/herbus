@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Item é uma pasta ou um arquivo .json ou .csv.
+// Item é uma pasta ou um arquivo.
 type Item struct {
 	Nome  string
 	Pasta bool
@@ -17,6 +17,15 @@ type Item struct {
 // ListarPasta mostra só o que dá para importar: as pastas, primeiro, e os arquivos
 // .json e .csv. O que começa com ponto fica de fora, por ser oculto.
 func ListarPasta(pasta string) ([]Item, error) {
+	return listar(pasta, func(nome string) bool { return strings.EqualFold(filepath.Ext(nome), ".json") || ehCSV(nome) })
+}
+
+// ListarArquivos mostra as pastas e todos os arquivos, para escolher um anexo.
+func ListarArquivos(pasta string) ([]Item, error) {
+	return listar(pasta, func(string) bool { return true })
+}
+
+func listar(pasta string, serve func(nome string) bool) ([]Item, error) {
 	entradas, err := os.ReadDir(pasta)
 	if err != nil {
 		return nil, err
@@ -31,7 +40,7 @@ func ListarPasta(pasta string) ([]Item, error) {
 			info, err := os.Stat(filepath.Join(pasta, e.Name()))
 			ehPasta = err == nil && info.IsDir()
 		}
-		if ehPasta || strings.EqualFold(filepath.Ext(e.Name()), ".json") || ehCSV(e.Name()) {
+		if ehPasta || serve(e.Name()) {
 			itens = append(itens, Item{e.Name(), ehPasta})
 		}
 	}

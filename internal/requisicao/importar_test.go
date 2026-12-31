@@ -119,11 +119,12 @@ func TestGuiaParaIA(t *testing.T) {
 		return regexp.MustCompile("(?s)```"+tipo+"\n(.*?)```").FindAllStringSubmatch(guia, -1)
 	}
 	csvs, jsons := bloco("csv"), bloco("json")
-	if len(csvs) != 1 || len(jsons) != 2 {
+	if len(csvs) != 1 || len(jsons) != 3 {
 		t.Fatalf("%d csv e %d json", len(csvs), len(jsons))
 	}
 	pasta := t.TempDir()
 	escrever(t, pasta, "logins.csv", csvs[0][1])
+	escrever(t, pasta, "curriculo.pdf", "%PDF")
 	var todas []Requisicao
 	for _, j := range jsons {
 		lista, err := LerRequisicoes(escrever(t, pasta, "guia.json", j[1]))

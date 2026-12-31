@@ -19,8 +19,9 @@ type Requisicao struct {
 	Metodo     string            `json:"metodo"`
 	URL        string            `json:"url"`
 	Cabecalhos map[string]string `json:"cabecalhos,omitempty"`
-	Corpo      json.RawMessage   `json:"corpo,omitempty"` // JSON guardado como foi escrito
-	Dados      string            `json:"dados,omitempty"` // arquivo .csv ou .json com valores para as tags
+	Corpo      json.RawMessage   `json:"corpo,omitempty"`    // JSON guardado como foi escrito
+	Arquivos   map[string]string `json:"arquivos,omitempty"` // campo e caminho; com eles, o corpo vira um formulário
+	Dados      string            `json:"dados,omitempty"`    // arquivo .csv ou .json com valores para as tags
 }
 
 // Validar explica o primeiro problema encontrado, em um texto que cabe na fala da
@@ -39,7 +40,7 @@ func (r Requisicao) Validar() error {
 	if len(r.Corpo) > 0 && !json.Valid(r.Corpo) {
 		return errors.New("O corpo não é um JSON válido.")
 	}
-	return nil
+	return r.validarArquivos()
 }
 
 // separador fica entre os cabeçalhos quando eles são escritos em uma linha só.

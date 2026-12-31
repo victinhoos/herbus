@@ -57,12 +57,13 @@ Não invente rotas, campos nem endereços. Se faltar uma informação essencial,
 | `url` | sim | Completa, começando com `http://` ou `https://`. |
 | `cabecalhos` | não | Objeto em que **todos os valores são textos**: `"X-Versao": "2"`, e não `2`. |
 | `corpo` | não | O JSON a enviar, escrito direto, e **não** como um texto com aspas escapadas. |
+| `arquivos` | não | Arquivos a enviar, como `{"campo": "arquivo.pdf"}`. Veja "Enviar PDF, foto e outros arquivos". |
 | `tags` | não | Nome do `.csv` ou `.json` com os dados. No começo do arquivo, vale para todas as requisições; dentro de uma, só para ela. |
 
 - Os nomes dos campos são em português, sem acento e em minúsculas.
 - O arquivo é JSON puro: sem comentários e sem vírgula depois do último item.
 - Quando há `corpo`, o Herbus já envia `Content-Type: application/json`.
-- O corpo só pode ser JSON. Envio de arquivos, `multipart/form-data` e formulários não funcionam: avise a pessoa e deixe essas rotas de fora.
+- O corpo é sempre escrito em JSON. Formulários `application/x-www-form-urlencoded`, XML e texto puro não funcionam: avise a pessoa e deixe essas rotas de fora.
 - Variáveis de outros programas, como `{{baseUrl}}` do Postman ou `:id` de rotas, não existem aqui. Troque pelo valor real ou por uma tag.
 
 ## Tags: um valor novo em cada requisição
@@ -116,6 +117,33 @@ bruno,SENHA_DE_TESTE_2,2
 - Escreva só o nome do arquivo em `tags`, sem pasta. Os dois arquivos ficam na mesma pasta.
 - O `.csv` precisa existir na hora de importar. Se você usar `tags`, entregue o arquivo também.
 - Se uma coluna tiver o nome de uma tag pronta, como `email`, vale a do arquivo.
+
+## Enviar PDF, foto e outros arquivos
+
+Use quando a rota recebe `multipart/form-data`. Com `arquivos`, o Herbus envia um formulário, e cada item do `corpo` vira um campo de texto dele.
+
+`curriculos.json`
+
+```json
+{
+  "requisicoes": [
+    {
+      "nome": "Enviar currículo",
+      "metodo": "POST",
+      "url": "http://localhost:3000/curriculos",
+      "corpo": {"nome": "@nome", "email": "@email"},
+      "arquivos": {"curriculo": "curriculo.pdf"}
+    }
+  ]
+}
+```
+
+- À esquerda fica o **nome do campo** que a API espera; à direita, o nome do arquivo.
+- Escreva só o nome do arquivo, sem pasta. Ele fica na mesma pasta do `.json`.
+- Você não consegue criar o PDF ou a foto: diga à pessoa qual arquivo colocar na pasta **antes** de importar, com o nome exato.
+- Só vale com `POST`, `PUT` ou `PATCH`, e cada arquivo pode ter até 20 MB.
+- Não escreva o cabeçalho `Content-Type`: o Herbus põe o certo.
+- As tags funcionam no `corpo`, mas não no nome do arquivo: todas as requisições enviam o mesmo.
 
 ## Cuidados
 

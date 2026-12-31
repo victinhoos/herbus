@@ -1,9 +1,7 @@
 package carga
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -61,25 +59,29 @@ func novoCliente() *http.Client {
 	}
 }
 
-// montar prepara a requisição HTTP. O corpo vai compacto, sem os recuos do arquivo.
-func montar(ctx context.Context, r requisicao.Requisicao) (*http.Request, error) {
-	var corpo bytes.Buffer
-	if len(r.Corpo) > 0 {
-		if err := json.Compact(&corpo, r.Corpo); err != nil {
-			return nil, err
-		}
-	}
-	req, err := http.NewRequestWithContext(ctx, r.Metodo, r.URL, bytes.NewReader(corpo.Bytes()))
+// montar prepara a requisição HTTP.
+func montar(ctx context.Context, r requisicao.Requisicao, anexos []requisicao.Anexo) (*http.Request, error) {
+	corpo, err := montarEnvio(r.Corpo, anexos)
 	if err != nil {
 		return nil, err
 	}
-	if corpo.Len() > 0 {
-		req.Header.Set("Content-Type", "application/json")
+	req, err := http.NewRequestWithContext(ctx, r.Metodo, r.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	if corpo.tipo != "" {
+		req.Header.Set("Content-Type", corpo.tipo)
+		req.Body, req.ContentLength = corpo.abrir(), corpo.tamanho()
+		// Para tentar de novo se o servidor fechar uma conexão reaproveitada.
+		req.GetBody = func() (io.ReadCloser, error) { return corpo.abrir(), nil }
 	}
 	for nome, valor := range r.Cabecalhos {
 		if strings.EqualFold(nome, "Host") {
 			req.Host = valor // o Go ignora o Host dos cabeçalhos
 			continue
+		}
+		if len(anexos) > 0 && strings.EqualFold(nome, "Content-Type") {
+			continue // o do formulário diz onde cada arquivo começa
 		}
 		req.Header.Set(nome, valor)
 	}
@@ -91,7 +93,7 @@ func montar(ctx context.Context, r requisicao.Requisicao) (*http.Request, error)
 func chamar(ctx context.Context, cliente *http.Client, c Chamada, vez int) Resultado {
 	r, usadas := c.Requisicao.Preencher(vez, c.Dados)
 	res := Resultado{Nome: r.Nome, Metodo: r.Metodo, URL: r.URL, Tags: usadas, Inicio: time.Now()}
-	req, err := montar(ctx, r)
+	req, err := montar(ctx, r, c.Anexos)
 	if err == nil {
 		var resposta *http.Response
 		if resposta, err = cliente.Do(req); err == nil {

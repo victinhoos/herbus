@@ -96,8 +96,8 @@ func (m modelo) conteudo(t tema, altura int) (titulo, corpo, ajuda string) {
 		return m.escrever("Requisições"), m.verLista(t), m.ajuda("setas mover · enter abrir · alt+enter marcar várias\ni importar arquivo · t tags · esc voltar",
 			"alt+enter marcar várias\ni importar · t tags · esc")
 	case telaFormulario:
-		return m.tituloDoFormulario(), m.verFormulario(t), m.ajuda("↑/↓ campo · ←/→ mover\nctrl+s salvar · ctrl+t tags · esc cancelar",
-			"↑/↓ campo · esc cancelar\nctrl+s salvar · ctrl+t tags")
+		return m.tituloDoFormulario(), m.verFormulario(t), m.ajuda("↑/↓ campo · ←/→ mover · ctrl+o anexar arquivo\nctrl+s salvar · ctrl+t tags · esc cancelar",
+			"ctrl+o arquivo · esc cancelar\nctrl+s salvar · ctrl+t tags")
 	case telaDetalhes:
 		nome := m.tituloDosDetalhes()
 		if m.emGrupo() {
@@ -106,7 +106,11 @@ func (m modelo) conteudo(t tema, altura int) (titulo, corpo, ajuda string) {
 		return nome, m.verDetalhes(t), m.ajuda("↑/↓ mover · ←/→ mudar · e editar · x apagar\ni importar tags · t ver tags · esc voltar",
 			"i importar · t tags · esc\ne editar · x apagar")
 	case telaImportar:
-		return m.escrever("Importar"), m.verImportar(t), m.ajuda("↑/↓ escolher · enter abrir · ← pasta de cima\ndigite para buscar · esc cancelar",
+		titulo = "Importar"
+		if m.anexando {
+			titulo = "Arquivo"
+		}
+		return m.escrever(titulo), m.verImportar(t), m.ajuda("↑/↓ escolher · enter abrir · ← pasta de cima\ndigite para buscar · esc cancelar",
 			"enter abrir · ← pasta de cima\ndigite para buscar · esc")
 	case telaTags:
 		return m.escrever("Tags"), m.verTags(t), "↑/↓ ver · enter escolher · esc"

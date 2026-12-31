@@ -50,6 +50,7 @@ func todasAsTelas(base modelo) []modelo {
 		for i := range 9 {
 			longo := strings.Repeat("muito longo ", 20)
 			m.lista = append(m.lista, requisicao.Requisicao{Nome: longo, Metodo: "DELETE", URL: "http://a/" + longo, Dados: "/a/" + longo})
+			m.anexos = append(m.anexos, []requisicao.Anexo{{Nome: longo, Conteudo: make([]byte, 99_999)}})
 			m.campos[i%totalCampos] = novoCampo(longo)
 		}
 		telas = append(telas, m)

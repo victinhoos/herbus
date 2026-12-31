@@ -66,6 +66,14 @@ func LerRequisicoes(arquivo string) ([]Requisicao, error) {
 				conferidos[r.Dados] = true
 			}
 		}
+		for campo, caminho := range r.Arquivos {
+			if r.Arquivos[campo], err = caminhoAoLado(arquivo, caminho); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := LerAnexos(r.Arquivos); err != nil {
+			return nil, fmt.Errorf("%dª: %w", i+1, err)
+		}
 		lista[i] = r
 	}
 	return lista, nil

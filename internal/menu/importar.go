@@ -48,8 +48,12 @@ func (m modelo) abrirImportar() modelo {
 	if m.linha != linhaCartoes || m.ehExemplo(m.lista[m.escolhida]) {
 		m.linha = linhaCriar
 	}
-	m.atual, m.aviso = telaImportar, ""
+	m.atual, m.aviso, m.anexando = telaImportar, "", false
 	m.marcadas = nil // o arquivo é para uma requisição só
+	return m.abrirPrimeiraPasta()
+}
+
+func (m modelo) abrirPrimeiraPasta() modelo {
 	pastas := []string{m.pasta, m.pastaInicial}
 	if atual := m.arquivoAtual(); atual != "" {
 		pastas = append([]string{filepath.Dir(atual)}, pastas...)
@@ -67,7 +71,7 @@ func (m modelo) abrirImportar() modelo {
 
 // arquivoAtual é o que já está ligado à requisição, ou "".
 func (m modelo) arquivoAtual() string {
-	if m.criando() {
+	if m.criando() || m.anexando {
 		return ""
 	}
 	return m.lista[m.escolhida].Dados
@@ -76,7 +80,11 @@ func (m modelo) arquivoAtual() string {
 // abrirPasta lista a pasta e deixa o cursor no item com esse nome ou, sem ele, no
 // primeiro que não seja voltar.
 func (m modelo) abrirPasta(pasta, nome string) modelo {
-	itens, err := m.listarPasta(pasta)
+	listar := m.listarPasta
+	if m.anexando {
+		listar = m.listarArquivos
+	}
+	itens, err := listar(pasta)
 	if err != nil {
 		m.aviso = "Não consigo abrir a pasta."
 		return m
@@ -153,6 +161,10 @@ func (m modelo) teclaNoImportar(msg tea.KeyMsg) modelo {
 	opcoes := m.opcoesDaPasta()
 	switch msg.String() {
 	case "esc":
+		if m.anexando {
+			m.atual = telaFormulario
+			return m
+		}
 		if m.criando() {
 			m.atual, m.linha = telaRequisicoes, linhaImportar
 			return m
@@ -213,6 +225,9 @@ func (m modelo) subir() modelo {
 // texto vazio solta o atual. Dos dados só o caminho é salvo: eles continuam no arquivo
 // do usuário e são lidos de novo a cada teste.
 func (m modelo) importar(texto string) modelo {
+	if m.anexando || ehAnexo(texto) {
+		return m.anexar(texto)
+	}
 	var caminho string
 	var dados requisicao.Dados
 	var novas []requisicao.Requisicao
@@ -275,9 +290,13 @@ func (m modelo) verImportar(t tema) string {
 	if m.ehCaminho() {
 		return strings.Join(append(linhas, "", t.apagar("Enter importa esse caminho.")), "\n")
 	}
+	vazia := "  Nenhum .json ou .csv aqui."
+	if m.anexando {
+		vazia = "  Nenhum arquivo aqui."
+	}
 	opcoes := m.opcoesDaPasta()
 	if !slices.ContainsFunc(opcoes, func(o opcaoDaPasta) bool { return o.acao == abrirItem || o.acao == importarItem }) {
-		linhas = append(linhas, t.apagar("  Nenhum .json ou .csv aqui."))
+		linhas = append(linhas, t.apagar(vazia))
 	}
 	visiveis := linhasDaPasta + 2 - len(linhas) // o aviso ocupa o lugar de um item
 	inicio := max(0, min(m.itemNaPasta-visiveis/2, len(opcoes)-visiveis))
@@ -309,7 +328,7 @@ func (m modelo) nomeDaOpcao(o opcaoDaPasta) string {
 func (m modelo) resumoDosDados() string {
 	r := m.lista[m.escolhida]
 	if r.Dados == "" {
-		return ""
+		return m.resumoDosAnexos()
 	}
 	nome := filepath.Base(r.Dados)
 	switch {

@@ -68,8 +68,12 @@ type ensaio struct {
 func (m modelo) plano() carga.Plano {
 	v := m.valores
 	var chamadas []carga.Chamada
-	for _, r := range m.alvos() {
-		chamadas = append(chamadas, carga.Chamada{Requisicao: r})
+	for i, r := range m.alvos() {
+		c := carga.Chamada{Requisicao: r}
+		if i < len(m.anexos) {
+			c.Anexos = m.anexos[i]
+		}
+		chamadas = append(chamadas, c)
 	}
 	return carga.Plano{
 		Chamadas:   chamadas,
@@ -82,6 +86,7 @@ func (m modelo) plano() carga.Plano {
 func (m modelo) abrirDetalhes() modelo {
 	m.atual, m.noTeste, m.digitando = telaDetalhes, linhaTamanho, false
 	m.importou = false
+	m = m.carregarAnexos()
 	if m.emGrupo() { // cada uma tem os seus dados, que só são lidos ao iniciar
 		m.dados, m.erroDados = nil, nil
 		return m
@@ -213,6 +218,10 @@ func (m modelo) mudarValor(sentido int) modelo {
 }
 
 func (m modelo) iniciarTeste(confirmado bool) modelo {
+	if m = m.carregarAnexos(); m.erroAnexos != nil { // podem ter mudado no disco
+		m.aviso = m.erroAnexos.Error()
+		return m
+	}
 	p := m.plano()
 	if err := p.Validar(); err != nil {
 		m.aviso = err.Error()

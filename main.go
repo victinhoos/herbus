@@ -42,7 +42,9 @@ func main() {
 		EhExemplo:         exemplo.EhExemplo,
 		LerDados:          requisicao.LerDados,
 		LerRequisicoes:    requisicao.LerRequisicoes,
+		LerAnexos:         requisicao.LerAnexos,
 		ListarPasta:       requisicao.ListarPasta,
+		ListarArquivos:    requisicao.ListarArquivos,
 		PastaInicial:      pastaInicial(),
 		IniciarTeste: func(p carga.Plano) (menu.Teste, error) {
 			return carga.Iniciar(p, pastaDosResultados)
