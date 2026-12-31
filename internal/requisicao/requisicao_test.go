@@ -54,6 +54,12 @@ func TestSalvarECarregar(t *testing.T) {
 	if lista, err := Carregar(); err != nil || len(lista) != 0 {
 		t.Fatalf("na primeira vez: %v, %v", lista, err)
 	}
+	if err := Salvar([]Requisicao{}); err != nil {
+		t.Fatal(err)
+	}
+	if lista, err := Carregar(); err != nil || lista == nil {
+		t.Errorf("depois de apagar todas, a lista deveria ser vazia, e não nil (%v)", err)
+	}
 	quer := []Requisicao{{Nome: "Busca", Metodo: "GET", URL: "http://localhost/?a=1&b=2", Cabecalhos: map[string]string{"X-Id": "1"}}}
 	if err := Salvar(quer); err != nil {
 		t.Fatal(err)

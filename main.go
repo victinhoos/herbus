@@ -6,6 +6,7 @@ import (
 
 	"herbus/internal/carga"
 	"herbus/internal/config"
+	"herbus/internal/exemplo"
 	"herbus/internal/menu"
 	"herbus/internal/requisicao"
 )
@@ -23,6 +24,13 @@ func main() {
 	if err != nil {
 		// Aqui não dá para seguir: a próxima requisição salva apagaria as outras.
 		sair(fmt.Errorf("ler as requisições: %w", err))
+	}
+	if lista == nil { // nunca salvou nada; quem apagou todas tem uma lista vazia
+		lista = exemplo.Requisicoes()
+	}
+	if err := exemplo.Iniciar(); err != nil {
+		// Acontece se a porta estiver em uso, por exemplo por outro Herbus aberto.
+		fmt.Fprintln(os.Stderr, "aviso: a API Hello World não abriu:", err)
 	}
 	err = menu.Executar(menu.Dados{
 		Config:            cfg,

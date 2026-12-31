@@ -14,7 +14,7 @@ import (
 
 const nomeDoArquivo = "requisicoes.json"
 
-// Carregar lê as requisições salvas. Sem arquivo, a lista começa vazia.
+// Carregar lê as requisições salvas. Se nunca houve um arquivo, a lista é nil.
 func Carregar() ([]Requisicao, error) {
 	arquivo, err := config.Caminho(nomeDoArquivo)
 	if err != nil {
