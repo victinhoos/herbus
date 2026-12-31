@@ -82,7 +82,7 @@ func montar(ctx context.Context, r requisicao.Requisicao) (*http.Request, error)
 
 // chamar troca as tags, faz uma requisição e mede até o fim da resposta.
 func chamar(ctx context.Context, cliente *http.Client, p Plano, numero int) Resultado {
-	r, usadas := p.Requisicao.Preencher(numero, nil)
+	r, usadas := p.Requisicao.Preencher(numero, p.Dados)
 	res := Resultado{Numero: numero, URL: r.URL, Tags: usadas, Inicio: time.Now()}
 	req, err := montar(ctx, r)
 	if err == nil {

@@ -95,14 +95,14 @@ func TestCartoesNaHorizontal(t *testing.T) {
 	if m, _ := enviar(m, baixo, enter); m.atual != telaFormulario || !m.criando() {
 		t.Errorf("↓ enter deveria abrir uma nova, abriu a tela %v", m.atual)
 	}
-	if m, _ := enviar(m, baixo, baixo, enter); m.atual != telaMenu {
-		t.Errorf("↓ ↓ enter deveria sair, abriu a tela %v", m.atual)
+	if m, _ := enviar(m, baixo, baixo, baixo, enter); m.atual != telaMenu {
+		t.Errorf("↓ ↓ ↓ enter deveria sair, abriu a tela %v", m.atual)
 	}
 
 	vazia := comRequisicoes(nil)
-	vazia, _ = enviar(vazia, direita, baixo, baixo)
+	vazia, _ = enviar(vazia, direita, baixo, baixo, baixo)
 	if vazia.linha != linhaCriar {
-		t.Errorf("sem cartões, ↓ ↓ deveria voltar para criar, parou em %d", vazia.linha)
+		t.Errorf("sem cartões, ↓ ↓ ↓ deveria voltar para criar, parou em %d", vazia.linha)
 	}
 }
 

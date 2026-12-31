@@ -34,8 +34,13 @@ func todasAsTelas(base modelo) []modelo {
 		m.atual, m.opcao, m.cfg.Tema = telaConfig, i%totalOpcoes, temas[i].nome
 		telas = append(telas, m)
 	}
-	for _, atual := range []tela{telaRequisicoes, telaFormulario, telaDetalhes, telaTags, telaTeste} {
+	for _, atual := range []tela{telaRequisicoes, telaFormulario, telaDetalhes, telaImportar, telaTags, telaTeste} {
 		m := base
+		m.dados = requisicao.Dados{{strings.Repeat("campo", 20): nil, "a": nil}}
+		m.pasta, m.itemNaPasta = strings.Repeat("/pasta", 40), 5
+		for range 9 {
+			m.itens = append(m.itens, requisicao.Item{Nome: strings.Repeat("a", 99)})
+		}
 		m.valores = [botaoIniciar]int{1000, 23, 59, 59}
 		m.resumo = carga.Resumo{Total: 1_000_000, Concluidas: 999_999, PorCodigo: map[int]int{0: 333_333, 200: 333_333, 404: 333_333},
 			Media: 9999 * time.Millisecond, Maxima: 9999 * time.Millisecond, Decorrido: 23 * time.Hour, Acabou: true,
@@ -43,7 +48,7 @@ func todasAsTelas(base modelo) []modelo {
 		m.atual, m.escolhida = atual, 4
 		for i := range 9 {
 			longo := strings.Repeat("muito longo ", 20)
-			m.lista = append(m.lista, requisicao.Requisicao{Nome: longo, Metodo: "DELETE", URL: "http://a/" + longo})
+			m.lista = append(m.lista, requisicao.Requisicao{Nome: longo, Metodo: "DELETE", URL: "http://a/" + longo, Dados: "/a/" + longo})
 			m.campos[i%totalCampos] = novoCampo(longo)
 		}
 		telas = append(telas, m)

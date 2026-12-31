@@ -76,12 +76,14 @@ func (m modelo) plano() carga.Plano {
 
 func (m modelo) abrirDetalhes() modelo {
 	m.atual, m.noTeste, m.digitando = telaDetalhes, linhaTamanho, false
-	return m
+	m.importou = false
+	return m.carregarDados()
 }
 
 func (m modelo) teclaNosDetalhes(tecla string) modelo {
 	apagar, iniciar := m.apagando, m.confirmando
 	m.apagando, m.confirmando, m.aviso = false, false, ""
+	m.importou = false
 	digitando := m.digitando
 	m.digitando = false
 
@@ -104,6 +106,8 @@ func (m modelo) teclaNosDetalhes(tecla string) modelo {
 		return m.iniciarTeste(iniciar)
 	case "e":
 		return m.abrirFormulario(m.lista[m.escolhida])
+	case "i":
+		return m.abrirImportar()
 	case "t":
 		return m.abrirTags()
 	case "x":
@@ -160,6 +164,13 @@ func (m modelo) iniciarTeste(confirmado bool) modelo {
 	if err := p.Validar(); err != nil {
 		m.aviso = err.Error()
 		return m
+	}
+	if p.Requisicao.Dados != "" { // o arquivo pode ter mudado desde que foi importado
+		if m = m.carregarDados(); m.erroDados != nil {
+			m.aviso = m.erroDados.Error()
+			return m
+		}
+		p.Dados = m.dados
 	}
 	if !carga.Local(p.Requisicao.URL) && !confirmado {
 		m.confirmando = true
@@ -225,7 +236,7 @@ func (m modelo) verDetalhes(t tema) string {
 	return strings.Join([]string{
 		endereco,
 		m.rotulo(t, linhaTamanho) + tamanho + t.apagar(" por segundo"),
-		"",
+		t.apagar(cortar(m.resumoDosDados(), m.larguraDoTexto())),
 		strings.Join(nomes, divisa),
 		strings.Join(tempos, divisa),
 		botao,

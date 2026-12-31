@@ -70,7 +70,7 @@ func (m modelo) painel(t tema, fala string) string {
 
 func (m modelo) larguraDoPainel() int {
 	switch m.atual {
-	case telaRequisicoes, telaFormulario, telaDetalhes, telaTags, telaTeste:
+	case telaRequisicoes, telaFormulario, telaDetalhes, telaImportar, telaTags, telaTeste:
 		// Só alarga se ainda sobrar lugar para a personagem.
 		if m.largura >= larguraRequisicoes+borda+espacoEntre+colunasDoRosto {
 			return larguraRequisicoes
@@ -88,15 +88,18 @@ func (m modelo) larguraDoTexto() int { return m.larguraDoPainel() - 2*margem }
 func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	switch m.atual {
 	case telaRequisicoes:
-		return m.escrever("Requisições"), m.verLista(t), m.ajuda("←/→ já criadas · ↑/↓ mover · enter escolher\nt tags · esc voltar",
-			"←/→ já criadas · ↑/↓ mover\nenter escolher · t tags · esc")
+		return m.escrever("Requisições"), m.verLista(t), m.ajuda("←/→ já criadas · ↑/↓ mover · enter escolher\ni importar arquivo · t tags · esc voltar",
+			"←/→ já criadas · ↑/↓ mover\ni importar · t tags · esc")
 	case telaFormulario:
 		return m.tituloDoFormulario(), m.verFormulario(t), m.ajuda("↑/↓ campo · ←/→ mover\nctrl+s salvar · ctrl+t tags · esc cancelar",
 			"↑/↓ campo · esc cancelar\nctrl+s salvar · ctrl+t tags")
 	case telaDetalhes:
 		nome := m.escreverNome(m.lista[m.escolhida].Nome, cortar)
-		return nome, m.verDetalhes(t), m.ajuda("↑/↓ mover · ←/→ mudar · e editar · x apagar\nt ver tags · esc voltar",
-			"↑/↓ mover · t tags · esc\ne editar · x apagar")
+		return nome, m.verDetalhes(t), m.ajuda("↑/↓ mover · ←/→ mudar · e editar · x apagar\ni importar tags · t ver tags · esc voltar",
+			"i importar · t tags · esc\ne editar · x apagar")
+	case telaImportar:
+		return m.escrever("Importar"), m.verImportar(t), m.ajuda("↑/↓ escolher · enter abrir · ← pasta de cima\ndigite para buscar · esc cancelar",
+			"enter abrir · ← pasta de cima\ndigite para buscar · esc")
 	case telaTags:
 		return m.escrever("Tags"), m.verTags(t), "↑/↓ ver · enter escolher · esc"
 	case telaTeste:

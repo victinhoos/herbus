@@ -23,6 +23,22 @@ func Requisicoes() []requisicao.Requisicao {
 	}}
 }
 
+// EhExemplo reconhece a requisição que vem pronta. Se o usuário mudar o nome, o método
+// ou o endereço, ela passa a ser dele.
+func EhExemplo(r requisicao.Requisicao) bool {
+	pronta := Requisicoes()[0]
+	return r.Nome == pronta.Nome && r.Metodo == pronta.Metodo && r.URL == pronta.URL
+}
+
+// Limpar solta os arquivos que versões antigas ligavam ao exemplo.
+func Limpar(lista []requisicao.Requisicao) {
+	for i := range lista {
+		if EhExemplo(lista[i]) {
+			lista[i].Dados = ""
+		}
+	}
+}
+
 // Iniciar abre a API e devolve o controle na hora. Ela fecha junto com o programa.
 func Iniciar() error {
 	// Só este computador acessa: sem o 127.0.0.1, ela ficaria aberta para a rede.

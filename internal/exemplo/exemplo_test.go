@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"herbus/internal/carga"
+	"herbus/internal/requisicao"
 )
 
 func TestRotas(t *testing.T) {
@@ -25,5 +26,14 @@ func TestRequisicoesProntasSaoValidasELocais(t *testing.T) {
 		if err := r.Validar(); err != nil || !carga.Local(r.URL) {
 			t.Errorf("%+v: %v", r, err)
 		}
+	}
+}
+
+func TestLimparSoMexeNoExemplo(t *testing.T) {
+	lista := []requisicao.Requisicao{Requisicoes()[0], {Nome: "Minha", Dados: "/a.json"}}
+	lista[0].Dados = "/a.json"
+	Limpar(lista)
+	if lista[0].Dados != "" || lista[1].Dados != "/a.json" {
+		t.Errorf("lista = %+v", lista)
 	}
 }

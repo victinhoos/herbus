@@ -20,6 +20,7 @@ type Requisicao struct {
 	URL        string            `json:"url"`
 	Cabecalhos map[string]string `json:"cabecalhos,omitempty"`
 	Corpo      json.RawMessage   `json:"corpo,omitempty"` // JSON guardado como foi escrito
+	Dados      string            `json:"dados,omitempty"` // arquivo .csv ou .json com valores para as tags
 }
 
 // Validar explica o primeiro problema encontrado, em um texto que cabe na fala da

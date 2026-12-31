@@ -7,7 +7,7 @@
 //
 // A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
 // e as transições em transicao.go. As telas do Play ficam em requisicoes.go,
-// tags.go e teste.go.
+// importar.go, tags.go e teste.go.
 package menu
 
 import (
@@ -38,6 +38,7 @@ const (
 	telaRequisicoes      // lista das requisições salvas
 	telaFormulario       // criar ou editar uma
 	telaDetalhes         // a escolhida, com o tamanho e o tempo do teste
+	telaImportar         // arquivo com valores para as tags
 	telaTags             // lista das tags
 	telaTeste            // andamento e resultado
 	telaHistorico
@@ -76,6 +77,7 @@ type modelo struct {
 	ultimaTecla int              // quadro em que a última tecla foi apertada
 	requisicoes
 	ensaio
+	importacao
 	listaDeTags
 	transicoes
 }
@@ -95,6 +97,10 @@ type Dados struct {
 	Requisicoes       []requisicao.Requisicao
 	SalvarRequisicoes func([]requisicao.Requisicao) error
 	IniciarTeste      func(carga.Plano) (Teste, error)
+	EhExemplo         func(requisicao.Requisicao) bool // a que vem pronta não recebe arquivos
+	LerDados          func(arquivo string) (requisicao.Dados, error)
+	ListarPasta       func(pasta string) ([]requisicao.Item, error)
+	PastaInicial      string // onde a busca de arquivos começa
 }
 
 // Executar abre o menu e só retorna quando o usuário sai.
@@ -102,6 +108,8 @@ func Executar(d Dados) error {
 	inicial := modelo{cfg: d.Config, salvar: d.SalvarConfig}
 	inicial.lista, inicial.salvarLista = d.Requisicoes, d.SalvarRequisicoes
 	inicial.iniciar, inicial.valores = d.IniciarTeste, valoresIniciais
+	inicial.ehExemplo = d.EhExemplo
+	inicial.lerDados, inicial.listarPasta, inicial.pastaInicial = d.LerDados, d.ListarPasta, d.PastaInicial
 	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
 	if err != nil {
 		return fmt.Errorf("abrir o menu: %w", err)
@@ -140,6 +148,9 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 		}
 		if m.atual == telaFormulario {
 			return m.teclaNoFormulario(msg), nil
+		}
+		if m.atual == telaImportar {
+			return m.teclaNoImportar(msg), nil
 		}
 		if m.atual == telaTags {
 			return m.teclaNasTags(msg.String()), nil
@@ -220,7 +231,7 @@ func (m modelo) reacao() (personagem.Humor, string) {
 	case m.atual == telaConfig:
 		return m.reacaoNaConfig()
 	case m.atual == telaRequisicoes || m.atual == telaFormulario || m.atual == telaDetalhes,
-		m.atual == telaTags:
+		m.atual == telaImportar || m.atual == telaTags:
 		return m.reacaoNasRequisicoes()
 	default: // nas outras telas, o cursor continua no item que foi aberto
 		it := itens[m.cursor]

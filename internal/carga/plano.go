@@ -31,6 +31,7 @@ const (
 // ao mesmo tempo.
 type Plano struct {
 	Requisicao requisicao.Requisicao
+	Dados      requisicao.Dados // valores para as tags; nil usa só as prontas
 	PorSegundo int
 	Duracao    time.Duration
 }

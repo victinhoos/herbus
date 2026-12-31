@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"herbus/internal/carga"
 	"herbus/internal/config"
@@ -28,6 +29,7 @@ func main() {
 	if lista == nil { // nunca salvou nada; quem apagou todas tem uma lista vazia
 		lista = exemplo.Requisicoes()
 	}
+	exemplo.Limpar(lista)
 	if err := exemplo.Iniciar(); err != nil {
 		// Acontece se a porta estiver em uso, por exemplo por outro Herbus aberto.
 		fmt.Fprintln(os.Stderr, "aviso: a API Hello World não abriu:", err)
@@ -37,6 +39,10 @@ func main() {
 		SalvarConfig:      config.Salvar,
 		Requisicoes:       lista,
 		SalvarRequisicoes: requisicao.Salvar,
+		EhExemplo:         exemplo.EhExemplo,
+		LerDados:          requisicao.LerDados,
+		ListarPasta:       requisicao.ListarPasta,
+		PastaInicial:      pastaInicial(),
 		IniciarTeste: func(p carga.Plano) (menu.Teste, error) {
 			return carga.Iniciar(p, pastaDosResultados)
 		},
@@ -44,6 +50,20 @@ func main() {
 	if err != nil {
 		sair(err)
 	}
+}
+
+// pastaInicial é a do usuário. Se ela não existir, como no Docker, usa a atual.
+func pastaInicial() string {
+	if pasta, err := os.UserHomeDir(); err == nil {
+		if _, err := os.Stat(pasta); err == nil {
+			return pasta
+		}
+	}
+	pasta, err := os.Getwd()
+	if err != nil {
+		return string(filepath.Separator)
+	}
+	return pasta
 }
 
 func sair(err error) {

@@ -36,6 +36,7 @@ const (
 const (
 	linhaCartoes = iota // as já criadas, lado a lado
 	linhaCriar
+	linhaImportar
 	linhaSair
 	totalLinhas
 )
@@ -49,10 +50,11 @@ type requisicoes struct {
 	escolhida int  // cartão selecionado, um índice de lista
 	apagando  bool // esperando a confirmação
 
-	campos [totalCampos]campo // o método e o botão não usam o texto
-	metodo int                // índice em requisicao.Metodos
-	foco   int
-	aviso  string // o que impediu de salvar ou apagar
+	campos   [totalCampos]campo // o método e o botão não usam o texto
+	metodo   int                // índice em requisicao.Metodos
+	comDados string             // arquivo de tags da requisição no formulário
+	foco     int
+	aviso    string // o que impediu de salvar ou apagar
 }
 
 // abrirRequisicoes começa nas já criadas ou, se não houver nenhuma, em criar.
@@ -79,14 +81,18 @@ func (m modelo) teclaNaLista(tecla string) modelo {
 		if m.linha == linhaCartoes {
 			m.escolhida = (m.escolhida + 1) % total
 		}
+	case "i":
+		return m.abrirImportar()
 	case "t":
-		return m.abrirTags()
+		return m.carregarDados().abrirTags()
 	case "enter":
 		switch m.linha {
 		case linhaCartoes:
 			return m.abrirDetalhes()
 		case linhaCriar:
 			return m.abrirFormulario(requisicao.Requisicao{Metodo: requisicao.Metodos[0]})
+		case linhaImportar:
+			return m.abrirImportar()
 		case linhaSair:
 			m.atual = telaMenu
 		}
@@ -114,9 +120,10 @@ func (m modelo) abrirFormulario(r requisicao.Requisicao) modelo {
 		campoCabecalhos: novoCampo(requisicao.EscreverCabecalhos(r.Cabecalhos)),
 		campoCorpo:      novoCampo(corpo.String()),
 	}
+	m.comDados = r.Dados // o formulário não mexe no arquivo importado
 	m.metodo = max(0, slices.Index(requisicao.Metodos, r.Metodo))
 	m.atual, m.foco, m.aviso = telaFormulario, campoNome, ""
-	return m
+	return m.carregarDados()
 }
 
 // teclaNoFormulario recebe a tecla inteira, porque aqui as letras são texto.
@@ -168,6 +175,7 @@ func (m modelo) salvarFormulario() modelo {
 		Metodo: requisicao.Metodos[m.metodo],
 		URL:    strings.TrimSpace(m.campos[campoURL].texto),
 		Corpo:  json.RawMessage(strings.TrimSpace(m.campos[campoCorpo].texto)),
+		Dados:  m.comDados,
 	}
 	var err error
 	if r.Cabecalhos, err = requisicao.LerCabecalhos(m.campos[campoCabecalhos].texto); err == nil {
@@ -186,6 +194,7 @@ func (m modelo) salvarFormulario() modelo {
 	// A lista é sempre copiada, porque a transição ainda desenha a antiga.
 	nova := slices.Clone(m.lista)
 	if m.criando() {
+		r = r.Completar(m.dados)
 		return m.guardar(append(nova, r), len(nova))
 	}
 	nova[m.escolhida] = r
@@ -203,7 +212,7 @@ func (m modelo) guardar(lista []requisicao.Requisicao, escolhida int) modelo {
 	return m.abrirRequisicoes()
 }
 
-// verLista mostra as já criadas lado a lado e, embaixo, criar e sair.
+// verLista mostra as já criadas lado a lado e, embaixo, criar, importar e sair.
 func (m modelo) verLista(t tema) string {
 	opcao := func(linha int, titulo string) string {
 		if m.linha == linha {
@@ -211,7 +220,8 @@ func (m modelo) verLista(t tema) string {
 		}
 		return "  " + titulo
 	}
-	return m.verCartoes(t) + "\n" + opcao(linhaCriar, "Criar nova") + "\n" + opcao(linhaSair, "Sair")
+	return m.verCartoes(t) + "\n" + opcao(linhaCriar, "Criar nova") + "\n" +
+		opcao(linhaImportar, "Importar") + "\n" + opcao(linhaSair, "Sair")
 }
 
 // verCartoes mostra os cartões que cabem em volta do escolhido. As setas avisam que
@@ -336,6 +346,10 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Assustada, "Apagar? Aperte x de novo."
 	case m.confirmando:
 		return personagem.Assustada, "Não é local! Tem permissão?"
+	case m.atual == telaImportar:
+		return personagem.Neutra, "Qual .json ou .csv?"
+	case m.atual == telaTags && m.importou:
+		return personagem.Feliz, "Pronto, importei!"
 	case m.atual == telaTags && m.escreveTag():
 		return personagem.Focada, "Enter escreve no campo."
 	case m.atual == telaTags:
@@ -344,8 +358,14 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Focada, "ctrl+t mostra as tags."
 	case m.atual == telaFormulario:
 		return personagem.Focada, "Como é essa chamada?"
+	case m.atual == telaDetalhes && m.dados != nil && !m.lista[m.escolhida].UsaDados(m.dados):
+		return personagem.Preocupada, "Falta usar as tags: tecle e."
+	case m.atual == telaDetalhes && m.importou:
+		return personagem.Feliz, "Pronto, já pus os campos!"
 	case m.atual == telaDetalhes:
 		return personagem.Focada, "Quantas por segundo?"
+	case m.linha == linhaImportar:
+		return personagem.Neutra, "Tem um .csv? Eu uso ele!"
 	case m.linha == linhaSair:
 		return personagem.Neutra, "Voltar para o menu?"
 	case len(m.lista) == 0:
