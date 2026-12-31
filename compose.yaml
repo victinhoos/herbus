@@ -1,4 +1,4 @@
-# Montar e abrir: docker compose run --rm --build herbus
+# Montar e abrir: ./iniciar.sh docker (no Windows, iniciar.bat docker)
 services:
   herbus:
     build: .
@@ -16,6 +16,7 @@ services:
       COLORTERM: ${COLORTERM:-truecolor}
     volumes:
       - ./resultados:/dados/resultados
+      - ./exemplos:/dados/exemplos:ro # o que o Importar enxerga
       - config:/dados/config # requisições salvas, cor e fonte
       - /etc/localtime:/etc/localtime:ro # horário certo nos CSVs
 

@@ -1,0 +1,12 @@
+# Ajustes para o Windows, que não tem o /etc/localtime. O iniciar.bat já usa este arquivo.
+#
+# Para testar uma API do seu computador, ligue no Docker Desktop:
+# Settings > Resources > Network > Enable host networking
+services:
+  herbus:
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo} # horário dos CSVs
+    volumes: !override
+      - ./resultados:/dados/resultados
+      - ./exemplos:/dados/exemplos:ro
+      - config:/dados/config

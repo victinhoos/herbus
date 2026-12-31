@@ -4,7 +4,10 @@
 .dockerignore
 Dockerfile
 compose.yaml
-compose.override.yaml
+compose.*.yaml
+iniciar.sh
+iniciar.bat
+exemplos
 .env
 .env.*
 .vscode
