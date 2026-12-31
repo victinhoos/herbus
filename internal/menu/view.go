@@ -70,7 +70,7 @@ func (m modelo) painel(t tema, fala string) string {
 
 func (m modelo) larguraDoPainel() int {
 	switch m.atual {
-	case telaRequisicoes, telaFormulario, telaDetalhes, telaTeste:
+	case telaRequisicoes, telaFormulario, telaDetalhes, telaTags, telaTeste:
 		// Só alarga se ainda sobrar lugar para a personagem.
 		if m.largura >= larguraRequisicoes+borda+espacoEntre+colunasDoRosto {
 			return larguraRequisicoes
@@ -88,12 +88,17 @@ func (m modelo) larguraDoTexto() int { return m.larguraDoPainel() - 2*margem }
 func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	switch m.atual {
 	case telaRequisicoes:
-		return m.escrever("Requisições"), m.verLista(t), "←/→ já criadas · ↑/↓ mover\nenter escolher · esc voltar"
+		return m.escrever("Requisições"), m.verLista(t), m.ajuda("←/→ já criadas · ↑/↓ mover · enter escolher\nt tags · esc voltar",
+			"←/→ já criadas · ↑/↓ mover\nenter escolher · t tags · esc")
 	case telaFormulario:
-		return m.tituloDoFormulario(), m.verFormulario(t), "↑/↓ campo · ←/→ mover\nctrl+s salvar · esc cancelar"
+		return m.tituloDoFormulario(), m.verFormulario(t), m.ajuda("↑/↓ campo · ←/→ mover\nctrl+s salvar · ctrl+t tags · esc cancelar",
+			"↑/↓ campo · esc cancelar\nctrl+s salvar · ctrl+t tags")
 	case telaDetalhes:
 		nome := m.escreverNome(m.lista[m.escolhida].Nome, cortar)
-		return nome, m.verDetalhes(t), "↑/↓ mover · ←/→ mudar · esc\ne editar · x apagar"
+		return nome, m.verDetalhes(t), m.ajuda("↑/↓ mover · ←/→ mudar · e editar · x apagar\nt ver tags · esc voltar",
+			"↑/↓ mover · t tags · esc\ne editar · x apagar")
+	case telaTags:
+		return m.escrever("Tags"), m.verTags(t), "↑/↓ ver · enter escolher · esc"
 	case telaTeste:
 		ajuda = "esc parar"
 		if m.resumo.Acabou {
@@ -110,6 +115,14 @@ func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 		titulo = lipgloss.JoinHorizontal(lipgloss.Bottom, m.escrever("Painel"), " de Controle")
 		return titulo, m.listaDeItens(t), "↑/↓ navegar · enter escolher\ne expressões · esc fechar"
 	}
+}
+
+// ajuda escolhe o texto que cabe no painel, que encolhe em janelas estreitas.
+func (m modelo) ajuda(completa, curta string) string {
+	if lipgloss.Width(completa) <= m.larguraDoTexto() {
+		return completa
+	}
+	return curta
 }
 
 func (m modelo) listaDeItens(t tema) string {

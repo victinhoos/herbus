@@ -14,10 +14,10 @@ import (
 
 // arquivo é o CSV do teste, com uma linha por requisição.
 type arquivo struct {
-	nome string
-	f    *os.File
-	csv  *csv.Writer
-	req  requisicao.Requisicao
+	nome   string
+	f      *os.File
+	csv    *csv.Writer
+	metodo string
 }
 
 // criarArquivo usa ponto e vírgula e vírgula decimal, como as planilhas em português.
@@ -31,9 +31,9 @@ func criarArquivo(pasta string, r requisicao.Requisicao, agora time.Time) (*arqu
 	if err != nil {
 		return nil, err
 	}
-	a := &arquivo{nome: nome, f: f, csv: csv.NewWriter(f), req: r}
+	a := &arquivo{nome: nome, f: f, csv: csv.NewWriter(f), metodo: r.Metodo}
 	a.csv.Comma = ';'
-	a.csv.Write([]string{"numero", "inicio", "metodo", "url", "tempo_ms", "codigo", "resultado"})
+	a.csv.Write([]string{"numero", "inicio", "metodo", "url", "tempo_ms", "codigo", "resultado", "tags"})
 	return a, a.gravar()
 }
 
@@ -46,11 +46,12 @@ func (a *arquivo) escrever(r Resultado) error {
 	return a.csv.Write([]string{
 		strconv.Itoa(r.Numero),
 		r.Inicio.Format("2006-01-02 15:04:05.000"),
-		a.req.Metodo,
-		a.req.URL,
+		a.metodo,
+		r.URL,
 		strings.Replace(ms, ".", ",", 1),
 		codigo,
 		r.Descricao(),
+		r.Tags,
 	})
 }
 

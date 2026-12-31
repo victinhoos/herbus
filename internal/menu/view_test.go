@@ -34,7 +34,7 @@ func todasAsTelas(base modelo) []modelo {
 		m.atual, m.opcao, m.cfg.Tema = telaConfig, i%totalOpcoes, temas[i].nome
 		telas = append(telas, m)
 	}
-	for _, atual := range []tela{telaRequisicoes, telaFormulario, telaDetalhes, telaTeste} {
+	for _, atual := range []tela{telaRequisicoes, telaFormulario, telaDetalhes, telaTags, telaTeste} {
 		m := base
 		m.valores = [botaoIniciar]int{1000, 23, 59, 59}
 		m.resumo = carga.Resumo{Total: 1_000_000, Concluidas: 999_999, PorCodigo: map[int]int{0: 333_333, 200: 333_333, 404: 333_333},

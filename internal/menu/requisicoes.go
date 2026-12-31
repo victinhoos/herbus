@@ -79,6 +79,8 @@ func (m modelo) teclaNaLista(tecla string) modelo {
 		if m.linha == linhaCartoes {
 			m.escolhida = (m.escolhida + 1) % total
 		}
+	case "t":
+		return m.abrirTags()
 	case "enter":
 		switch m.linha {
 		case linhaCartoes:
@@ -124,6 +126,8 @@ func (m modelo) teclaNoFormulario(msg tea.KeyMsg) modelo {
 	case "esc":
 		m.atual = telaRequisicoes
 		return m
+	case "ctrl+t":
+		return m.abrirTags()
 	case "ctrl+s":
 		return m.salvarFormulario()
 	case "up", "shift+tab":
@@ -289,7 +293,7 @@ func (m modelo) verFormulario(t tema) string {
 		campoMetodo:     {"Método", ""},
 		campoURL:        {"URL", "http://localhost:8080/usuarios"},
 		campoCabecalhos: {"Cabeçalhos", "Accept: text/html | X-Id: 1"},
-		campoCorpo:      {"Corpo", `{"nome": "Ana"}`},
+		campoCorpo:      {"Corpo", `{"email": "@aleatorio@outlook.com"}`},
 	}
 	largura := m.larguraDoTexto() - larguraDoRotulo
 	var linhas []string
@@ -332,6 +336,12 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Assustada, "Apagar? Aperte x de novo."
 	case m.confirmando:
 		return personagem.Assustada, "Não é local! Tem permissão?"
+	case m.atual == telaTags && m.escreveTag():
+		return personagem.Focada, "Enter escreve no campo."
+	case m.atual == telaTags:
+		return personagem.Focada, "Cada envio usa um valor novo."
+	case m.atual == telaFormulario && (m.foco == campoURL || m.foco == campoCabecalhos || m.foco == campoCorpo):
+		return personagem.Focada, "ctrl+t mostra as tags."
 	case m.atual == telaFormulario:
 		return personagem.Focada, "Como é essa chamada?"
 	case m.atual == telaDetalhes:

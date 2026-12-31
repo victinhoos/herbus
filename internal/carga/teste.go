@@ -136,7 +136,7 @@ func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 			emVoo.Add(1)
 			go func() {
 				defer emVoo.Done()
-				r := chamar(ctx, cliente, t.plano.Requisicao, n)
+				r := chamar(ctx, cliente, t.plano, n)
 				<-vagas
 				resultados <- r
 			}()

@@ -104,6 +104,8 @@ func (m modelo) teclaNosDetalhes(tecla string) modelo {
 		return m.iniciarTeste(iniciar)
 	case "e":
 		return m.abrirFormulario(m.lista[m.escolhida])
+	case "t":
+		return m.abrirTags()
 	case "x":
 		if !apagar {
 			m.apagando = true

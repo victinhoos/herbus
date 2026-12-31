@@ -27,6 +27,8 @@ type Resultado struct {
 	Duracao time.Duration
 	Codigo  int    // 0 se não houve resposta completa
 	Falha   string // por que não houve
+	URL     string // com as tags já trocadas
+	Tags    string // os valores usados
 }
 
 // Descricao é o resultado em palavras, como "Not Found" para o código 404.
@@ -78,9 +80,10 @@ func montar(ctx context.Context, r requisicao.Requisicao) (*http.Request, error)
 	return req, nil
 }
 
-// chamar faz uma requisição e mede até o fim da resposta.
-func chamar(ctx context.Context, cliente *http.Client, r requisicao.Requisicao, numero int) Resultado {
-	res := Resultado{Numero: numero, Inicio: time.Now()}
+// chamar troca as tags, faz uma requisição e mede até o fim da resposta.
+func chamar(ctx context.Context, cliente *http.Client, p Plano, numero int) Resultado {
+	r, usadas := p.Requisicao.Preencher(numero, nil)
+	res := Resultado{Numero: numero, URL: r.URL, Tags: usadas, Inicio: time.Now()}
 	req, err := montar(ctx, r)
 	if err == nil {
 		var resposta *http.Response

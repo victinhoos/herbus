@@ -6,8 +6,8 @@
 //   - View:   transforma o estado em texto (fica em view.go)
 //
 // A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
-// e as transições em transicao.go. As telas do Play ficam em requisicoes.go
-// e teste.go.
+// e as transições em transicao.go. As telas do Play ficam em requisicoes.go,
+// tags.go e teste.go.
 package menu
 
 import (
@@ -38,6 +38,7 @@ const (
 	telaRequisicoes      // lista das requisições salvas
 	telaFormulario       // criar ou editar uma
 	telaDetalhes         // a escolhida, com o tamanho e o tempo do teste
+	telaTags             // lista das tags
 	telaTeste            // andamento e resultado
 	telaHistorico
 	telaConfig
@@ -75,6 +76,7 @@ type modelo struct {
 	ultimaTecla int              // quadro em que a última tecla foi apertada
 	requisicoes
 	ensaio
+	listaDeTags
 	transicoes
 }
 
@@ -138,6 +140,9 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 		}
 		if m.atual == telaFormulario {
 			return m.teclaNoFormulario(msg), nil
+		}
+		if m.atual == telaTags {
+			return m.teclaNasTags(msg.String()), nil
 		}
 		if m.atual == telaDetalhes {
 			return m.teclaNosDetalhes(msg.String()), nil
@@ -214,7 +219,8 @@ func (m modelo) reacao() (personagem.Humor, string) {
 		return personagem.Dormindo, personagem.Dormindo.Fala()
 	case m.atual == telaConfig:
 		return m.reacaoNaConfig()
-	case m.atual == telaRequisicoes || m.atual == telaFormulario || m.atual == telaDetalhes:
+	case m.atual == telaRequisicoes || m.atual == telaFormulario || m.atual == telaDetalhes,
+		m.atual == telaTags:
 		return m.reacaoNasRequisicoes()
 	default: // nas outras telas, o cursor continua no item que foi aberto
 		it := itens[m.cursor]

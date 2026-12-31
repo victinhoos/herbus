@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -187,5 +189,29 @@ func TestValidar(t *testing.T) {
 				t.Errorf("erro = %v, deveria passar = %v", err, c.passa)
 			}
 		})
+	}
+}
+
+func TestTagsMudamEmCadaRequisicao(t *testing.T) {
+	t.Parallel()
+	var recebidos sync.Map
+	api := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		corpo, _ := io.ReadAll(r.Body)
+		recebidos.Store(r.URL.Path+" "+string(corpo), true)
+	}))
+	defer api.Close()
+	p := plano(api.URL+"/@id", 30, time.Second)
+	p.Requisicao.Corpo = json.RawMessage(`{"email": "@aleatorio@outlook.com"}`)
+	_, linhas := rodar(t, p)
+	for _, l := range linhas {
+		// O CSV precisa dizer exatamente o que foi enviado.
+		valor := strings.TrimPrefix(strings.Fields(l[7])[1], "@aleatorio=")
+		chave := "/" + l[0] + ` {"email":"` + valor + `@outlook.com"}`
+		if _, ok := recebidos.LoadAndDelete(chave); !ok || l[3] != api.URL+"/"+l[0] {
+			t.Errorf("a API não recebeu %s (linha %q)", chave, l)
+		}
+	}
+	if len(linhas) != 30 {
+		t.Errorf("%d linhas", len(linhas))
 	}
 }
