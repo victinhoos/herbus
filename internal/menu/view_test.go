@@ -42,7 +42,7 @@ func todasAsTelas(base modelo) []modelo {
 		}
 		telas = append(telas, m)
 	}
-	for h, i := personagem.Neutra, 0; i < 7; h, i = h.Proximo(), i+1 {
+	for h, i := personagem.Neutra, 0; i < 8; h, i = h.Proximo(), i+1 {
 		m := base
 		m.atual, m.galeria = telaExpressoes, h
 		telas = append(telas, m)

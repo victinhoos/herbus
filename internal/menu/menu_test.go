@@ -86,12 +86,12 @@ func TestReacoes(t *testing.T) {
 func TestGaleriaPassaPorTodas(t *testing.T) {
 	m, _ := enviar(modelo{}, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
 	vistas := map[personagem.Humor]bool{}
-	for range 7 {
+	for range 8 {
 		h, _ := m.reacao()
 		vistas[h] = true
 		m, _ = enviar(m, direita)
 	}
-	if len(vistas) != 7 || m.galeria != personagem.Neutra {
+	if len(vistas) != 8 || m.galeria != personagem.Neutra {
 		t.Errorf("viu %d expressões e terminou em %v", len(vistas), m.galeria)
 	}
 }

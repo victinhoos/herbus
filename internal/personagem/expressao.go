@@ -51,6 +51,11 @@ var expressoes = [totalHumores]expressao{
 		boca:        labios(ponto{-0.9, 2}, ponto{0, -0.4}, ponto{1.1, 2}),
 		detalhe:     lagrima,
 	},
+	Morta: {
+		olho:          olhoEmX,
+		olhosFechados: true,
+		boca:          bocaAberta(ponto{-1.1, -1}, ponto{0.1, -1.6}, ponto{1.6, -2.4}, ponto{1.5, 2.6}, ponto{0.3, 4.6}, ponto{-0.8, 2.6}, ponto{-1.1, -1}),
+	},
 }
 
 // olhoAberto tem a pálpebra a uma altura acima do centro, e a íris desce até a
@@ -86,6 +91,16 @@ func olhoFechado(t *tela, lado plano) {
 func olhoSorrindo(t *tela, lado plano) {
 	t.traco(folha(5), escuro, lado.linha(ponto{-1, 4.4}, ponto{-0.6, 0}, ponto{0, -2}, ponto{0.6, -0.4}, ponto{1.1, 3.6})...)
 	cilioLongo(t, lado, ponto{0.8, 1}, ponto{1.15, 0.6}, ponto{1.45, -1.2})
+}
+
+func olhoEmX(t *tela, lado plano) {
+	grossura, u := 4.4, 0.56
+	if lado == olhoLonge {
+		grossura, u = 3, 0.8
+	}
+	// Um pouco abaixo do centro, para a franja não cobrir as pontas.
+	t.traco(fixo(grossura), escuro, lado.linha(ponto{-u, -5}, ponto{u, 9.6})...)
+	t.traco(fixo(grossura), escuro, lado.linha(ponto{u, -5}, ponto{-u, 9.6})...)
 }
 
 // cilioLongo puxa o canto de fora do olho de perto. No de longe, ele passaria do

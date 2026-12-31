@@ -21,6 +21,7 @@ const (
 	Preocupada         // API lenta
 	Assustada          // muitos erros
 	Triste             // API fora do ar
+	Morta              // a API caiu durante o teste
 	totalHumores       // sempre por último: conta quantos existem
 )
 
@@ -32,6 +33,7 @@ var textos = [totalHumores]struct{ nome, situacao, fala string }{
 	Preocupada: {"Preocupada", "API lenta", "Hmm, está demorando..."},
 	Assustada:  {"Assustada", "Muitos erros", "Ei, quantos erros!"},
 	Triste:     {"Triste", "API fora do ar", "Ela não responde..."},
+	Morta:      {"Morta", "API caiu no teste", "Essa API me matou..."},
 }
 
 func (h Humor) String() string   { return textos[h].nome }
