@@ -38,7 +38,7 @@ const (
 	telaRequisicoes      // lista das requisições salvas
 	telaFormulario       // criar ou editar uma
 	telaDetalhes         // a escolhida, com o tamanho e o tempo do teste
-	telaImportar         // arquivo com valores para as tags
+	telaImportar         // requisições prontas ou valores para as tags
 	telaTags             // lista das tags
 	telaTeste            // andamento e resultado
 	telaHistorico
@@ -99,6 +99,7 @@ type Dados struct {
 	IniciarTeste      func(carga.Plano) (Teste, error)
 	EhExemplo         func(requisicao.Requisicao) bool // a que vem pronta não recebe arquivos
 	LerDados          func(arquivo string) (requisicao.Dados, error)
+	LerRequisicoes    func(arquivo string) ([]requisicao.Requisicao, error) // nil se for de dados
 	ListarPasta       func(pasta string) ([]requisicao.Item, error)
 	PastaInicial      string // onde a busca de arquivos começa
 }
@@ -108,7 +109,7 @@ func Executar(d Dados) error {
 	inicial := modelo{cfg: d.Config, salvar: d.SalvarConfig}
 	inicial.lista, inicial.salvarLista = d.Requisicoes, d.SalvarRequisicoes
 	inicial.iniciar, inicial.valores = d.IniciarTeste, valoresIniciais
-	inicial.ehExemplo = d.EhExemplo
+	inicial.ehExemplo, inicial.lerLista = d.EhExemplo, d.LerRequisicoes
 	inicial.lerDados, inicial.listarPasta, inicial.pastaInicial = d.LerDados, d.ListarPasta, d.PastaInicial
 	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
 	if err != nil {

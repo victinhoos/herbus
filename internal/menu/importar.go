@@ -16,6 +16,7 @@ const linhasDaPasta = 5 // itens da pasta visíveis de cada vez
 // importacao é o estado da tela de importar e do arquivo ligado à requisição.
 type importacao struct {
 	lerDados  func(arquivo string) (requisicao.Dados, error)
+	lerLista  func(arquivo string) ([]requisicao.Requisicao, error) // nil se for de dados
 	ehExemplo func(requisicao.Requisicao) bool
 
 	dados     requisicao.Dados // do arquivo da requisição escolhida
@@ -207,14 +208,22 @@ func (m modelo) subir() modelo {
 	return m.abrirPasta(filepath.Dir(m.pasta), filepath.Base(m.pasta))
 }
 
-// importar liga o arquivo à requisição; um texto vazio solta o atual. Só o caminho é
-// salvo: os dados continuam no arquivo do usuário e são lidos de novo a cada teste.
+// importar traz as requisições do arquivo. Se ele for de dados, liga à requisição; um
+// texto vazio solta o atual. Dos dados só o caminho é salvo: eles continuam no arquivo
+// do usuário e são lidos de novo a cada teste.
 func (m modelo) importar(texto string) modelo {
 	var caminho string
 	var dados requisicao.Dados
+	var novas []requisicao.Requisicao
 	if texto != "" {
 		var err error
 		if caminho, err = requisicao.CaminhoCompleto(texto); err == nil {
+			novas, err = m.lerLista(caminho)
+		}
+		if err == nil && novas != nil {
+			return m.importarRequisicoes(novas)
+		}
+		if err == nil {
 			dados, err = m.lerDados(caminho)
 		}
 		if err != nil {
@@ -239,6 +248,19 @@ func (m modelo) importar(texto string) modelo {
 	m.lista = nova
 	m = m.abrirDetalhes()
 	m.importou = caminho != ""
+	return m
+}
+
+// importarRequisicoes volta para a lista com o cursor na primeira que chegou.
+func (m modelo) importarRequisicoes(novas []requisicao.Requisicao) modelo {
+	lista, quantas := requisicao.Juntar(m.lista, novas)
+	if quantas == 0 {
+		m.aviso = "Você já tem todas essas."
+		return m
+	}
+	if m = m.guardar(lista, len(m.lista)); m.atual == telaRequisicoes {
+		m.importou = true
+	}
 	return m
 }
 

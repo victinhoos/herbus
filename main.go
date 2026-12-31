@@ -41,6 +41,7 @@ func main() {
 		SalvarRequisicoes: requisicao.Salvar,
 		EhExemplo:         exemplo.EhExemplo,
 		LerDados:          requisicao.LerDados,
+		LerRequisicoes:    requisicao.LerRequisicoes,
 		ListarPasta:       requisicao.ListarPasta,
 		PastaInicial:      pastaInicial(),
 		IniciarTeste: func(p carga.Plano) (menu.Teste, error) {

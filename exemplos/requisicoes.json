@@ -1,0 +1,17 @@
+{
+  "tags": "emails.csv",
+  "requisicoes": [
+    {
+      "nome": "Buscar por e-mail",
+      "metodo": "GET",
+      "url": "http://localhost:8099/?email=@email"
+    },
+    {
+      "nome": "Cadastrar usuário",
+      "metodo": "POST",
+      "url": "http://localhost:8099/",
+      "cabecalhos": {"X-Pedido": "@uuid"},
+      "corpo": {"nome": "@nome", "email": "@email", "idade": "@idade"}
+    }
+  ]
+}

@@ -19,6 +19,12 @@ func comArquivos(t *testing.T) (modelo, *testeFalso) {
 		}
 		return requisicao.Dados{{"cpf": json.RawMessage(`"1"`), "nome": json.RawMessage(`"Zé"`)}}, nil
 	}
+	m.lerLista = func(arquivo string) ([]requisicao.Requisicao, error) {
+		if arquivo != "/lista.json" {
+			return nil, nil
+		}
+		return []requisicao.Requisicao{{Nome: "A", Metodo: "GET", URL: "http://b"}, {Nome: "B", Metodo: "GET", URL: "http://b"}}, nil
+	}
 	m.ehExemplo = func(r requisicao.Requisicao) bool { return r.Nome == "Exemplo" }
 	m.pastaInicial = "/casa"
 	m.listarPasta = func(pasta string) ([]requisicao.Item, error) {
@@ -170,5 +176,17 @@ func TestOpcaoImportar(t *testing.T) {
 	}
 	if m, _ = enviar(m, tea.KeyMsg{Type: tea.KeyEsc}); m.atual != telaRequisicoes || m.linha != linhaImportar {
 		t.Errorf("esc deveria voltar para a opção; tela %v, linha %d", m.atual, m.linha)
+	}
+}
+
+func TestImportarRequisicoesProntas(t *testing.T) {
+	m, _ := comArquivos(t)
+	m, _ = enviar(m, letras("i"), letras("/lista.json"), enter)
+	if m.atual != telaRequisicoes || len(m.lista) != 3 || m.escolhida != 1 || m.lista[1].Nome != "A 2" || m.lista[2].Nome != "B" || !m.importou {
+		t.Fatalf("tela %v, aviso %q, escolhida %d, lista %+v", m.atual, m.aviso, m.escolhida, m.lista)
+	}
+	m, _ = enviar(m, letras("i"), letras("/lista.json"), enter)
+	if m.atual != telaImportar || m.aviso == "" || len(m.lista) != 3 {
+		t.Errorf("de novo: tela %v, aviso %q, %d na lista", m.atual, m.aviso, len(m.lista))
 	}
 }

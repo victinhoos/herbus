@@ -67,6 +67,7 @@ func (m modelo) abrirRequisicoes() modelo {
 }
 
 func (m modelo) teclaNaLista(tecla string) modelo {
+	m.importou = false
 	total := len(m.lista)
 	switch tecla {
 	case "up", "k":
@@ -348,6 +349,8 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Assustada, "Não é local! Tem permissão?"
 	case m.atual == telaImportar:
 		return personagem.Neutra, "Qual .json ou .csv?"
+	case m.atual == telaRequisicoes && m.importou:
+		return personagem.Feliz, "Pronto, importei!"
 	case m.atual == telaTags && m.importou:
 		return personagem.Feliz, "Pronto, importei!"
 	case m.atual == telaTags && m.escreveTag():
@@ -365,7 +368,7 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 	case m.atual == telaDetalhes:
 		return personagem.Focada, "Quantas por segundo?"
 	case m.linha == linhaImportar:
-		return personagem.Neutra, "Tem um .csv? Eu uso ele!"
+		return personagem.Neutra, "Trago tudo de um .json!"
 	case m.linha == linhaSair:
 		return personagem.Neutra, "Voltar para o menu?"
 	case len(m.lista) == 0:
