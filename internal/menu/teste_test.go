@@ -130,3 +130,36 @@ func TestPararEVoltar(t *testing.T) {
 		t.Errorf("enter deveria voltar, tela %v", m.atual)
 	}
 }
+
+// Passar do recomendado é permitido, com um aviso que fica na tela.
+func TestAvisaAcimaDoRecomendado(t *testing.T) {
+	const aviso = "Mais de 1000 não é recomendado!"
+	m, _, pedido := nosDetalhes("http://localhost")
+	m, _ = enviar(m, letras("1"), letras("0"), letras("0"), letras("0"))
+	if _, fala := m.reacao(); fala == aviso {
+		t.Error("1000 ainda é recomendado")
+	}
+	if m, _ = enviar(m, direita, baixo); m.valores[linhaTamanho] != 2000 {
+		t.Errorf("a seta foi para %d, quer 2000", m.valores[linhaTamanho])
+	}
+	if _, fala := m.reacao(); fala != aviso {
+		t.Errorf("fala %q", fala)
+	}
+	m.valores[linhaTamanho], m.noTeste = 50_000, linhaTamanho
+	if m, _ = enviar(m, direita); m.valores[linhaTamanho] != 50_000 {
+		t.Errorf("a seta diminuiu para %d", m.valores[linhaTamanho])
+	}
+	m.noTeste = botaoIniciar
+	if m, _ = enviar(m, enter); m.atual != telaTeste || pedido.PorSegundo != 50_000 {
+		t.Errorf("deveria iniciar; tela %v, aviso %q", m.atual, m.aviso)
+	}
+}
+
+func TestAvisaAcimaDoRecomendadoNaSoma(t *testing.T) {
+	m, _ := tresRequisicoes()
+	m, _ = enviar(m, altDireita, enter)
+	m.valores[linhaTamanho] = 501
+	if _, fala := m.reacao(); !strings.Contains(fala, "não é recomendado") {
+		t.Errorf("fala %q", fala)
+	}
+}

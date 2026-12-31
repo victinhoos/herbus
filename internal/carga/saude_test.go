@@ -57,6 +57,16 @@ func TestJanelaSoTemOsUltimosSegundos(t *testing.T) {
 	}
 }
 
+// Com todas as vagas presas, as que não conseguiram sair também contam na fila.
+func TestContaAsQueNaoSairam(t *testing.T) {
+	teste := &Teste{inicio: time.Now().Add(-2500 * time.Millisecond)}
+	teste.resumo = Resumo{Total: 50_000, PorSegundo: 5000, Concluidas: 3000}
+	teste.procurarGargalo()
+	if r := teste.Resumo(); r.Atrasadas != 7000 || r.GargaloEm == 0 || r.Saude() != Gargalo {
+		t.Errorf("resumo = %+v", r)
+	}
+}
+
 // Uma API que só atende uma por vez não acompanha a carga, e a fila cresce.
 func TestAchaOGargalo(t *testing.T) {
 	t.Parallel()

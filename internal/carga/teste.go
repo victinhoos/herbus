@@ -50,6 +50,9 @@ type Resumo struct {
 	Erro          error // ao gravar o CSV
 }
 
+// Faltaram diz se o tempo acabou antes de todas saírem.
+func (r Resumo) Faltaram() bool { return r.Acabou && !r.Parado && r.Concluidas < r.Total }
+
 // Parte é a contagem de uma das requisições do teste.
 type Parte struct {
 	Nome, Metodo      string
@@ -161,7 +164,7 @@ func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 		if !dormir(envio, time.Until(proxima)) {
 			return
 		}
-		t.novaRodada(numero)
+		t.procurarGargalo()
 		// Uma de cada por vez, para todas começarem juntas.
 		for range t.plano.PorSegundo {
 			vez++
@@ -169,6 +172,7 @@ func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 				select {
 				case vagas <- struct{}{}:
 				case <-envio.Done():
+					t.procurarGargalo()
 					return
 				}
 				numero++

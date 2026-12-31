@@ -33,7 +33,7 @@ var numeros = [botaoIniciar]struct {
 	maximo int
 	passos []int
 }{
-	linhaTamanho:  {"Tamanho", carga.LimiteLocal, []int{1, 2, 5, 10, 20, 50, 100, 200, 500, carga.LimiteLocal}},
+	linhaTamanho:  {"Tamanho", carga.MaximoDeRequisicoes, []int{1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000}},
 	linhaHoras:    {"Horas", 23, nil},
 	linhaMinutos:  {"Minutos", 59, nil},
 	linhaSegundos: {"Segundos", 59, nil},
@@ -167,6 +167,9 @@ func (m modelo) mudarValor(passo int) modelo {
 		m.valores[m.noTeste] = (valor + passo + n.maximo + 1) % (n.maximo + 1)
 		return m
 	}
+	if passo > 0 && valor >= n.passos[len(n.passos)-1] { // digitado, já é maior que todos
+		return m
+	}
 	i, exato := slices.BinarySearch(n.passos, valor)
 	if passo > 0 && !exato {
 		i-- // o próximo passo já é o maior mais perto
@@ -238,7 +241,7 @@ func (m modelo) teclaNoTeste(tecla string) modelo {
 func (m modelo) verDetalhes(t tema) string {
 	p := m.plano()
 	endereco := t.apagar(cortar(m.enderecos(), m.larguraDoTexto()))
-	tamanho := m.verNumero(t, linhaTamanho, strconv.Itoa(m.valores[linhaTamanho]))
+	tamanho := m.rotulo(t, linhaTamanho) + m.verNumero(t, linhaTamanho, strconv.Itoa(m.valores[linhaTamanho]))
 
 	// O tempo é um relógio: os nomes em cima e os números embaixo.
 	var nomes, tempos []string
@@ -272,11 +275,12 @@ func (m modelo) verDetalhes(t tema) string {
 		botao = "  " + botao
 	}
 	if !m.confirmando {
-		botao += t.apagar(fmt.Sprintf(" · %d no total", p.Total()))
+		total := fmt.Sprintf(" · %d no total", p.Total())
+		botao += t.apagar(cortar(total, m.larguraDoTexto()-lipgloss.Width(botao)))
 	}
 	return strings.Join([]string{
 		endereco,
-		m.rotulo(t, linhaTamanho) + tamanho + t.apagar(porSegundo),
+		tamanho + t.apagar(cortar(porSegundo, m.larguraDoTexto()-lipgloss.Width(tamanho))),
 		t.apagar(cortar(arquivo, m.larguraDoTexto())),
 		strings.Join(nomes, divisa),
 		strings.Join(tempos, divisa),
@@ -417,6 +421,9 @@ func (m modelo) reacaoNoTeste() (personagem.Humor, string) {
 	case carga.MuitosErros:
 		return personagem.Assustada, personagem.Assustada.Fala()
 	case carga.Gargalo:
+		if r.Faltaram() {
+			return personagem.Preocupada, "Nem todas saíram a tempo."
+		}
 		if r.Acabou {
 			return personagem.Preocupada, "Teve gargalo aos " + relogio(r.GargaloEm) + "."
 		}

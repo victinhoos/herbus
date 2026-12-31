@@ -174,7 +174,7 @@ func TestValidar(t *testing.T) {
 		passa      bool
 	}{
 		{local, 1000, time.Second, true},
-		{local, 1001, time.Second, false},
+		{local, 20_000, time.Second, true},
 		{fora, 50, time.Second, true},
 		{fora, 51, time.Second, false},
 		{"http://localhost.exemplo.com", 51, time.Second, false},
@@ -259,7 +259,7 @@ func TestLimiteValeParaASoma(t *testing.T) {
 		passa      bool
 	}{
 		{[]string{local, local}, 500, true},
-		{[]string{local, local}, 501, false},
+		{[]string{local, local}, 5000, true},
 		{[]string{local, fora}, 25, true},
 		{[]string{local, fora}, 26, false},
 		{nil, 1, false},

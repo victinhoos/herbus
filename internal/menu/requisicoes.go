@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"herbus/internal/carga"
 	"herbus/internal/letreiro"
 	"herbus/internal/personagem"
 	"herbus/internal/requisicao"
@@ -390,6 +391,8 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Preocupada, "Falta usar as tags: tecle e."
 	case m.atual == telaDetalhes && m.importou:
 		return personagem.Feliz, "Pronto, já pus os campos!"
+	case m.atual == telaDetalhes && m.plano().Exagerado() && m.plano().Local():
+		return personagem.Preocupada, fmt.Sprintf("Mais de %d não é recomendado!", carga.Recomendado)
 	case m.atual == telaDetalhes && m.emGrupo():
 		return personagem.Focada, "Juntas! Quantas por segundo?"
 	case m.atual == telaDetalhes:

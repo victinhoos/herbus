@@ -74,10 +74,9 @@ func (r Resumo) piorou() bool {
 
 // medidor guarda o que é preciso para calcular a Janela e o começo do teste.
 type medidor struct {
-	baldes        [segundosRecentes]balde // um por segundo, reaproveitados em círculo
-	somaInicial   time.Duration
-	iniciais      int
-	antesDaRodada int // disparadas até a rodada anterior
+	baldes      [segundosRecentes]balde // um por segundo, reaproveitados em círculo
+	somaInicial time.Duration
+	iniciais    int
 }
 
 type balde struct {
@@ -128,17 +127,18 @@ func (m *medidor) janela(segundo int) Janela {
 func (t *Teste) medir(r *Resumo) {
 	r.Decorrido = time.Since(t.inicio)
 	r.Recente = t.medidor.janela(int(r.Decorrido / time.Second))
-	r.Atrasadas = max(0, t.medidor.antesDaRodada-r.Concluidas-r.Interrompidas)
+	// Conta também as que nem conseguiram sair, por falta de vaga.
+	previstas := min(r.Total, int(r.Decorrido/time.Second)*r.PorSegundo)
+	r.Atrasadas = max(0, previstas-r.Concluidas-r.Interrompidas)
 	if t.medidor.iniciais > 0 {
 		r.MediaInicial = t.medidor.somaInicial / time.Duration(t.medidor.iniciais)
 	}
 }
 
-// novaRodada confere, uma vez por segundo, se já há um gargalo.
-func (t *Teste) novaRodada(disparadas int) {
+// procurarGargalo anota quando o primeiro apareceu.
+func (t *Teste) procurarGargalo() {
 	t.trava.Lock()
 	defer t.trava.Unlock()
-	t.medidor.antesDaRodada = disparadas
 	agora := t.resumo
 	t.medir(&agora)
 	if t.resumo.GargaloEm == 0 && (agora.acumulando() || agora.piorou()) {

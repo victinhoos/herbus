@@ -21,10 +21,13 @@ import (
 const (
 	MaximoDeRequisicoes = 1_000_000
 
-	// Limites por segundo. Fora do computador, o teste pode derrubar o serviço dos
-	// outros ou parecer um ataque, então o limite é bem menor.
-	LimiteLocal = 1000
-	limiteFora  = 50
+	// Recomendado é até quantas por segundo o computador aguenta sem sofrer. Acima
+	// disso, o teste roda, mas pode travar a máquina e medir ela em vez da API.
+	Recomendado = 1000
+
+	// Fora do computador, o teste pode derrubar o serviço dos outros ou parecer um
+	// ataque, então há um limite por segundo.
+	limiteFora = 50
 )
 
 // Plano é o teste pedido: a cada segundo da duração, dispara PorSegundo vezes cada uma
@@ -52,19 +55,16 @@ func (p Plano) Validar() error {
 		}
 	}
 	// O limite vale para a soma: juntar requisições não pode ser um jeito de passar dele.
-	limite := limiteFora
-	if p.Local() {
-		limite = LimiteLocal
-	}
+	fora := !p.Local()
 	switch {
 	case p.PorSegundo <= 0:
 		return errors.New("Falta o tamanho do teste.")
 	case p.Duracao <= 0:
 		return errors.New("Falta o tempo do teste.")
-	case p.porRodada() > limite && len(p.Chamadas) > 1:
-		return fmt.Errorf("O limite é %d de cada.", limite/len(p.Chamadas))
-	case p.porRodada() > limite:
-		return fmt.Errorf("O limite é %d por segundo.", limite)
+	case fora && p.porRodada() > limiteFora && len(p.Chamadas) > 1:
+		return fmt.Errorf("O limite é %d de cada.", limiteFora/len(p.Chamadas))
+	case fora && p.porRodada() > limiteFora:
+		return fmt.Errorf("O limite é %d por segundo.", limiteFora)
 	case p.Total() > MaximoDeRequisicoes:
 		return errors.New("Passou de 1 milhão no total.")
 	}
@@ -73,6 +73,9 @@ func (p Plano) Validar() error {
 
 // Total é quantas requisições o teste dispara até o fim.
 func (p Plano) Total() int { return p.porRodada() * p.rodadas() }
+
+// Exagerado diz se passa do recomendado, somando todas as chamadas.
+func (p Plano) Exagerado() bool { return p.porRodada() > Recomendado }
 
 func (p Plano) porRodada() int { return p.PorSegundo * len(p.Chamadas) }
 
