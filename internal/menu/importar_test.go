@@ -166,6 +166,20 @@ func TestImportarNaoMudaOExemplo(t *testing.T) {
 	}
 }
 
+func TestAtalhosComCapsLock(t *testing.T) {
+	m, _ := comArquivos(t)
+	if m, _ := enviar(m, letras("I")); m.atual != telaImportar {
+		t.Errorf("I nos detalhes: tela %v", m.atual)
+	}
+	if m, _ := enviar(m, letras("T")); m.atual != telaTags {
+		t.Errorf("T nos detalhes: tela %v", m.atual)
+	}
+	// No formulário, a maiúscula é texto.
+	if m, _ := enviar(m, letras("E"), letras("I")); m.campos[campoNome].texto != "AI" {
+		t.Errorf("nome = %q", m.campos[campoNome].texto)
+	}
+}
+
 func TestOpcaoImportar(t *testing.T) {
 	m := comRequisicoes(nil, "A")
 	com, _ := comArquivos(t)

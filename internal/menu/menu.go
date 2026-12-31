@@ -12,6 +12,7 @@ package menu
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -153,19 +154,21 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 		if m.atual == telaImportar {
 			return m.teclaNoImportar(msg), nil
 		}
+		// Daqui em diante as letras são atalhos, e o Caps Lock não pode desligá-los.
+		tecla := strings.ToLower(msg.String())
 		if m.atual == telaTags {
-			return m.teclaNasTags(msg.String()), nil
+			return m.teclaNasTags(tecla), nil
 		}
 		if m.atual == telaDetalhes {
-			return m.teclaNosDetalhes(msg.String()), nil
+			return m.teclaNosDetalhes(tecla), nil
 		}
 		if m.atual == telaTeste {
-			return m.teclaNoTeste(msg.String()), nil
+			return m.teclaNoTeste(tecla), nil
 		}
 		if m.atual == telaMenu {
-			return m.teclaNoMenu(msg.String())
+			return m.teclaNoMenu(tecla)
 		}
-		return m.teclaNaTela(msg.String())
+		return m.teclaNaTela(tecla)
 	}
 	return m, nil
 }
