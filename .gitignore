@@ -1,2 +1,22 @@
-# Resultados dos testes de carga
-resultados/
+# Resultados dos testes de carga: a pasta vai para o Git, os arquivos não
+/resultados/*
+!/resultados/.gitkeep
+
+# Programa compilado
+/herbus
+*.exe
+
+# Saídas dos testes do Go
+*.test
+*.out
+
+# Senhas e ajustes de cada computador
+.env
+.env.*
+compose.override.yaml
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
