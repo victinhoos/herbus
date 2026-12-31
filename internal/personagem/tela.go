@@ -3,10 +3,9 @@ package personagem
 import (
 	"math"
 	"slices"
-	"strings"
 )
 
-// tela é uma grade de pontos (true = aceso) que vira texto em braille.
+// tela é uma grade de pontos (true = aceso), que depois vira texto em braille.
 //
 // As formas usam sempre as coordenadas do modelo. A câmera diz qual parte do
 // modelo aparece, e a escala converte para pontos, então o mesmo desenho serve
@@ -145,31 +144,4 @@ func (t *tela) temVizinho(x, y int) bool {
 		}
 	}
 	return false
-}
-
-// bits[y][x] é o bit do ponto (x, y) dentro de um caractere braille,
-// que guarda 2x4 pontos.
-var bits = [4][2]rune{{1, 8}, {2, 16}, {4, 32}, {64, 128}}
-
-const brailleVazio = 0x2800 // primeiro caractere do bloco braille
-
-// String converte os pontos em caracteres braille.
-func (t *tela) String() string {
-	var linhas []string
-	for y := 0; y < len(t.pontos); y += 4 {
-		var b strings.Builder
-		for x := 0; x < len(t.pontos[0]); x += 2 {
-			c := rune(brailleVazio)
-			for dy := range 4 {
-				for dx := range 2 {
-					if t.aceso(x+dx, y+dy) {
-						c |= bits[dy][dx]
-					}
-				}
-			}
-			b.WriteRune(c)
-		}
-		linhas = append(linhas, b.String())
-	}
-	return strings.Join(linhas, "\n")
 }

@@ -4,13 +4,17 @@
 //   - modelo: o estado da tela
 //   - Update: recebe um evento (tecla, resize) e devolve o novo estado
 //   - View:   transforma o estado em texto (fica em view.go)
+//
+// A tela Config fica em config.go, e as cores em tema.go.
 package menu
 
 import (
+	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"herbus/internal/config"
 	"herbus/internal/personagem"
 )
 
@@ -43,7 +47,7 @@ type item struct {
 var itens = []item{
 	{"Play", telaPlay, personagem.Focada, "Bora testar essa API?"},
 	{"Histórico", telaHistorico, personagem.Neutra, "Quer rever os testes?"},
-	{"Config", telaConfig, personagem.Neutra, "Vamos ajustar o teste."},
+	{"Config", telaConfig, personagem.Neutra, "Vamos mudar o visual?"},
 	{"Exit", telaSair, personagem.Triste, "Já vai embora?"},
 }
 
@@ -52,6 +56,11 @@ type modelo struct {
 	cursor  int // índice do item selecionado em itens
 	largura int // tamanho do terminal, informado pelo Bubble Tea
 	altura  int
+
+	cfg          config.Config
+	opcao        int                       // opção selecionada em telaConfig
+	salvar       func(config.Config) error // o main decide onde a configuração fica
+	erroAoSalvar error
 
 	galeria     personagem.Humor // expressão exibida em telaExpressoes
 	quadro      int              // quadro atual da animação
@@ -65,10 +74,18 @@ func proximoQuadro() tea.Cmd {
 	return tea.Tick(intervalo, func(time.Time) tea.Msg { return quadroMsg{} })
 }
 
-// Executar abre o menu e só retorna quando o usuário sai.
-func Executar() error {
-	_, err := tea.NewProgram(modelo{}, tea.WithAltScreen()).Run()
-	return err
+// Executar abre o menu e só retorna quando o usuário sai. A função salvar é chamada
+// a cada mudança em Config.
+func Executar(cfg config.Config, salvar func(config.Config) error) error {
+	inicial := modelo{cfg: cfg, salvar: salvar}
+	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
+	if err != nil {
+		return fmt.Errorf("abrir o menu: %w", err)
+	}
+	if err := final.(modelo).erroAoSalvar; err != nil {
+		return fmt.Errorf("salvar a configuração: %w", err)
+	}
+	return nil
 }
 
 // Init dispara o primeiro quadro. Depois, cada quadro agenda o seguinte.
@@ -117,19 +134,27 @@ func (m modelo) teclaNoMenu(tecla string) (tea.Model, tea.Cmd) {
 }
 
 func (m modelo) teclaNaTela(tecla string) (tea.Model, tea.Cmd) {
-	switch tecla {
-	case "esc", "backspace", "q":
+	if tecla == "esc" || tecla == "backspace" || tecla == "q" {
 		m.atual = telaMenu
-	case "right", "l":
-		if m.atual == telaExpressoes {
-			m.galeria = m.galeria.Proximo()
-		}
-	case "left", "h":
-		if m.atual == telaExpressoes {
-			m.galeria = m.galeria.Anterior()
-		}
+		return m, nil
+	}
+	switch m.atual {
+	case telaConfig:
+		m = m.teclaNaConfig(tecla)
+	case telaExpressoes:
+		m = m.teclaNaGaleria(tecla)
 	}
 	return m, nil
+}
+
+func (m modelo) teclaNaGaleria(tecla string) modelo {
+	switch tecla {
+	case "right", "l":
+		m.galeria = m.galeria.Proximo()
+	case "left", "h":
+		m.galeria = m.galeria.Anterior()
+	}
+	return m
 }
 
 // reacao decide a expressão e a fala da personagem para o estado atual.
@@ -140,6 +165,8 @@ func (m modelo) reacao() (personagem.Humor, string) {
 		return m.galeria, m.galeria.Fala()
 	case m.quadro-m.ultimaTecla >= quadrosSono:
 		return personagem.Dormindo, personagem.Dormindo.Fala()
+	case m.atual == telaConfig:
+		return m.reacaoNaConfig()
 	default: // nas outras telas, o cursor continua no item que foi aberto
 		it := itens[m.cursor]
 		return it.humor, it.fala

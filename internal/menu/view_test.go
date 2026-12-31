@@ -1,0 +1,95 @@
+package menu
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
+
+	"herbus/internal/config"
+	"herbus/internal/letreiro"
+	"herbus/internal/personagem"
+)
+
+// todasAsTelas passa por tudo que o painel pode mostrar.
+func todasAsTelas(base modelo) []modelo {
+	var telas []modelo
+	for i := range itens {
+		m := base
+		m.cursor = i
+		telas = append(telas, m)
+		if itens[i].destino != telaSair {
+			m.atual = itens[i].destino
+			telas = append(telas, m)
+		}
+	}
+	for i := range temas {
+		m := base
+		m.atual, m.opcao, m.cfg.Tema = telaConfig, i%totalOpcoes, temas[i].nome
+		telas = append(telas, m)
+	}
+	for h, i := personagem.Neutra, 0; i < 7; h, i = h.Proximo(), i+1 {
+		m := base
+		m.atual, m.galeria = telaExpressoes, h
+		telas = append(telas, m)
+	}
+	return telas
+}
+
+func TestFonteGrande(t *testing.T) {
+	casos := []struct {
+		largura, altura int
+		usa             bool
+	}{
+		{200, 60, true},
+		{150, 16, true}, // painel do vscode
+		{80, 24, true},
+		{42, 15, true},  // o mínimo
+		{41, 15, false}, // falta uma coluna
+		{42, 14, false}, // falta uma linha
+	}
+	semDesenho, _, _ := strings.Cut(letreiro.Escrever("□"), "\n")
+	for _, c := range casos {
+		t.Run(fmt.Sprintf("%dx%d", c.largura, c.altura), func(t *testing.T) {
+			base := modelo{largura: c.largura, altura: c.altura, cfg: config.Config{FonteGrande: true}}
+			if usa := base.fonteGrande(); usa != c.usa {
+				t.Fatalf("usa a fonte grande = %v, quer %v", usa, c.usa)
+			}
+			for _, m := range todasAsTelas(base) {
+				tela := m.View()
+				if w, h := lipgloss.Size(tela); w > c.largura || h > c.altura {
+					t.Errorf("ocupa %dx%d e não cabe:\n%s", w, h, tela)
+				}
+				if painel := m.painel(temas[0], ""); strings.Contains(painel, semDesenho) {
+					t.Errorf("falta o desenho de alguma letra:\n%s", painel)
+				}
+			}
+		})
+	}
+}
+
+func TestTemaPintaAJanelaInteira(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor) // nos testes não há terminal, e as cores ficam desligadas
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+
+	m, _ := enviar(modelo{cfg: config.Config{Tema: "Matrix"}}, tea.WindowSizeMsg{Width: 100, Height: 30})
+	linhas := strings.Split(m.View(), "\n")
+	if len(linhas) != 30 {
+		t.Errorf("pintou %d linhas, quer 30", len(linhas))
+	}
+	for i, l := range linhas {
+		if w := lipgloss.Width(l); w != 100 {
+			t.Errorf("linha %d: pintou %d colunas, quer 100", i, w)
+		}
+		// Depois de cada zerar, a primeira coisa tem que ser o fundo preto de volta.
+		for _, trecho := range strings.Split(strings.TrimSuffix(l, zerar), zerar) {
+			cores, _, _ := strings.Cut(trecho, "m")
+			if !strings.HasSuffix(cores, "48;2;0;0;0") {
+				t.Fatalf("linha %d: trecho sem o fundo do tema: %q", i, trecho)
+			}
+		}
+	}
+}

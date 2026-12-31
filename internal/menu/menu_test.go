@@ -10,10 +10,12 @@ import (
 )
 
 var (
-	cima  = tea.KeyMsg{Type: tea.KeyUp}
-	baixo = tea.KeyMsg{Type: tea.KeyDown}
-	enter = tea.KeyMsg{Type: tea.KeyEnter}
-	esc   = tea.KeyMsg{Type: tea.KeyEsc}
+	cima     = tea.KeyMsg{Type: tea.KeyUp}
+	baixo    = tea.KeyMsg{Type: tea.KeyDown}
+	direita  = tea.KeyMsg{Type: tea.KeyRight}
+	esquerda = tea.KeyMsg{Type: tea.KeyLeft}
+	enter    = tea.KeyMsg{Type: tea.KeyEnter}
+	esc      = tea.KeyMsg{Type: tea.KeyEsc}
 )
 
 // enviar simula uma sequência de eventos, sem precisar de terminal.
@@ -83,7 +85,6 @@ func TestReacoes(t *testing.T) {
 
 func TestGaleriaPassaPorTodas(t *testing.T) {
 	m, _ := enviar(modelo{}, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
-	direita := tea.KeyMsg{Type: tea.KeyRight}
 	vistas := map[personagem.Humor]bool{}
 	for range 7 {
 		h, _ := m.reacao()
@@ -108,7 +109,7 @@ func TestCabeloBalancaSozinho(t *testing.T) {
 }
 
 func TestPersonagemSeAdaptaAoTerminal(t *testing.T) {
-	soPainel := lipgloss.Width(estiloPainel.Render(""))
+	soPainel := larguraNormal + borda
 	casos := []struct {
 		nome            string
 		largura, altura int

@@ -5,8 +5,10 @@
 //
 //   - rosto.go e expressao.go: o rosto e o que muda em cada humor
 //   - cabelo.go e vento.go: a franja, o cabelo longo e o balanço
-//   - tela.go e formas.go: curvas, preenchimento e conversão para texto
+//   - tela.go e formas.go: curvas e preenchimento
 package personagem
+
+import "herbus/internal/braille"
 
 // Humor é a expressão da personagem.
 type Humor int
@@ -68,8 +70,7 @@ const (
 // Os segundos são o tempo da animação e movem o cabelo. Com piscando, os olhos
 // abertos aparecem fechados por um instante.
 func Desenhar(h Humor, piscando bool, segundos float64, colunas, linhas int) string {
-	// Cada caractere braille tem 2 pontos de largura e 4 de altura.
-	largura, altura := float64(colunas*2), float64(linhas*4)
+	largura, altura := float64(colunas*braille.Largura), float64(linhas*braille.Altura) // em pontos
 
 	escala := min(largura/larguraTotal, altura/alturaTotal, escalaMaxima)
 	if escala < escalaNitida {
@@ -94,5 +95,5 @@ func Desenhar(h Humor, piscando bool, segundos float64, colunas, linhas int) str
 	desenharCabeloLongo(t, v)
 	desenharFranja(t, v)
 	t.limpar()
-	return t.String()
+	return braille.Texto(t.pontos)
 }

@@ -5,73 +5,114 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"herbus/internal/letreiro"
 	"herbus/internal/personagem"
 )
 
+// Medidas do painel, sem contar a borda. São fixas para ele não pular entre as telas.
 const (
-	corDestaque = lipgloss.Color("212") // rosa
-	corApagada  = lipgloss.Color("245") // cinza
+	larguraNormal, alturaNormal = 34, 11
+	larguraGrande, alturaGrande = 40, 16
 
+	alturaMinimaGrande = 13 // o que a lista de itens ocupa com a fonte grande
+
+	borda       = 2 // um caractere de cada lado
 	espacoEntre = 3 // colunas entre o painel e a arte
-)
-
-var (
-	estiloPainel = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(corDestaque).
-			Padding(0, 2).
-			Width(34).
-			Height(11) // fixa, para o painel não pular entre as telas
-	estiloTitulo      = lipgloss.NewStyle().Bold(true).Foreground(corDestaque)
-	estiloSelecionado = lipgloss.NewStyle().Bold(true).Foreground(corDestaque)
-	estiloAjuda       = lipgloss.NewStyle().Foreground(corApagada)
-	estiloFala        = lipgloss.NewStyle().Italic(true)
-	estiloArte        = lipgloss.NewStyle().Foreground(corDestaque).MarginLeft(espacoEntre)
 )
 
 // View só desenha: não altera estado nem toma decisões do programa.
 func (m modelo) View() string {
+	t := temas[indiceDoTema(m.cfg.Tema)]
 	humor, fala := m.reacao()
-	painel := estiloPainel.Render(m.conteudo() + "\n\n" + estiloFala.Render("“"+fala+"”"))
+	saida := m.painel(t, fala)
 
-	livre := m.largura - lipgloss.Width(painel) - espacoEntre
+	livre := m.largura - lipgloss.Width(saida) - espacoEntre
 	arte := personagem.Desenhar(humor, m.piscando(), m.segundos(), livre, m.altura)
-	if arte == "" {
-		return painel
+	if arte != "" {
+		arte = lipgloss.NewStyle().Foreground(t.destaque).MarginLeft(espacoEntre).Render(arte)
+		saida = lipgloss.JoinHorizontal(lipgloss.Center, saida, arte)
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Center, painel, estiloArte.Render(arte))
+	return t.pintar(saida, m.largura, m.altura)
 }
 
-func (m modelo) conteudo() string {
+func (m modelo) painel(t tema, fala string) string {
+	largura, altura := larguraNormal, alturaNormal
+	if m.fonteGrande() {
+		largura, altura = larguraGrande, alturaGrande
+	}
+	altura = min(altura, m.altura-borda) // encolhe em janelas baixas
+
+	titulo, corpo, ajuda := m.conteudo(t)
+	fala = lipgloss.NewStyle().Italic(true).Render("“" + fala + "”")
+	return lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(t.destaque).
+		Padding(0, 2).
+		Width(largura).
+		Height(altura).
+		Render(empilhar(altura, t.destacar(titulo), corpo, t.apagar(ajuda), fala))
+}
+
+// conteudo devolve o que a tela atual mostra no painel.
+func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	switch m.atual {
 	case telaPlay:
-		return pagina("Play", "O motor de carga ainda não foi\nconstruído.")
+		return m.escrever("Play"), "O motor de carga ainda não foi\nconstruído.", "esc voltar"
 	case telaHistorico:
-		return pagina("Histórico", "Nenhum teste executado ainda.")
+		return m.escrever("Histórico"), "Nenhum teste executado ainda.", "esc voltar"
 	case telaConfig:
-		return pagina("Config", "As opções do teste vão\naparecer aqui.")
+		return m.escrever("Config"), m.listaDeOpcoes(t), "↑/↓ opção · ←/→ trocar\nesc voltar"
 	case telaExpressoes:
-		return estiloTitulo.Render(m.galeria.String()) + "\n\nQuando: " + m.galeria.Situacao() +
-			"\n\n" + estiloAjuda.Render("←/→ trocar · esc voltar")
+		return m.escrever(m.galeria.String()), "Quando: " + m.galeria.Situacao(), "←/→ trocar · esc voltar"
 	default:
-		return m.listaDeItens()
+		titulo = lipgloss.JoinHorizontal(lipgloss.Bottom, m.escrever("Herbus"), " · Teste de Carga")
+		return titulo, m.listaDeItens(t), "↑/↓ navegar · enter escolher\ne expressões"
 	}
 }
 
-func (m modelo) listaDeItens() string {
-	var b strings.Builder
-	b.WriteString(estiloTitulo.Render("Herbus · Teste de Carga") + "\n\n")
+func (m modelo) listaDeItens(t tema) string {
+	linhas := make([]string, len(itens))
 	for i, it := range itens {
+		linhas[i] = m.escrever("  " + it.titulo)
 		if i == m.cursor {
-			b.WriteString(estiloSelecionado.Render("> "+it.titulo) + "\n")
-		} else {
-			b.WriteString("  " + it.titulo + "\n")
+			linhas[i] = t.destacar(m.escrever("> " + it.titulo))
 		}
 	}
-	b.WriteString("\n" + estiloAjuda.Render("↑/↓ navegar · enter escolher\ne expressões"))
-	return b.String()
+	return strings.Join(linhas, "\n")
 }
 
-func pagina(titulo, texto string) string {
-	return estiloTitulo.Render(titulo) + "\n\n" + texto + "\n\n" + estiloAjuda.Render("esc voltar")
+// escrever usa o tamanho de fonte escolhido em Config. Serve para títulos, itens e
+// valores: a ajuda e a fala são compridas demais para a fonte grande.
+func (m modelo) escrever(texto string) string {
+	if m.fonteGrande() {
+		return letreiro.Escrever(texto)
+	}
+	return texto
+}
+
+// fonteGrande diz se a fonte grande está em uso. Não basta ela ter sido escolhida:
+// a janela precisa ter espaço.
+func (m modelo) fonteGrande() bool {
+	return m.cfg.FonteGrande && m.largura >= larguraGrande+borda && m.altura >= alturaMinimaGrande+borda
+}
+
+// empilhar põe um bloco embaixo do outro. As linhas que sobram na altura viram
+// espaço entre eles.
+func empilhar(altura int, blocos ...string) string {
+	sobra := altura
+	for _, b := range blocos {
+		sobra -= lipgloss.Height(b)
+	}
+	var s strings.Builder
+	for i, b := range blocos {
+		if i > 0 {
+			s.WriteString("\n")
+			if sobra > 0 {
+				s.WriteString("\n") // a segunda quebra deixa uma linha em branco
+				sobra--
+			}
+		}
+		s.WriteString(b)
+	}
+	return s.String()
 }
