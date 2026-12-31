@@ -34,7 +34,7 @@ func nosDetalhes(url string) (m modelo, falso *testeFalso, pedido *carga.Plano) 
 func TestEscolherTamanhoETempo(t *testing.T) {
 	m, _, pedido := nosDetalhes("http://localhost")
 	m, _ = enviar(m, letras("2"), direita, baixo, direita, baixo, letras("3"), letras("0"), baixo, direita, baixo, enter)
-	if m.atual != telaTeste || pedido.PorSegundo != 5 || pedido.Duracao != time.Hour+30*time.Minute+11*time.Second {
+	if m.atual != telaTeste || pedido.PorSegundo != 3 || pedido.Duracao != time.Hour+30*time.Minute+11*time.Second {
 		t.Errorf("tela %v, pediu %d por segundo em %v (aviso %q)", m.atual, pedido.PorSegundo, pedido.Duracao, m.aviso)
 	}
 }
@@ -49,8 +49,8 @@ func TestMudarNumeros(t *testing.T) {
 		quer   int
 	}{
 		{"digitar troca o valor", linhaTamanho, []tea.Msg{letras("7"), letras("5")}, 75},
-		{"seta sobe ate o proximo passo", linhaTamanho, []tea.Msg{letras("7"), letras("5"), direita}, 100},
-		{"seta desce ate o passo anterior", linhaTamanho, []tea.Msg{letras("7"), letras("5"), esquerda}, 50},
+		{"seta sobe de um em um", linhaTamanho, []tea.Msg{letras("7"), letras("5"), direita}, 76},
+		{"seta desce de um em um", linhaTamanho, []tea.Msg{letras("7"), letras("5"), esquerda}, 74},
 		{"apagar um algarismo", linhaTamanho, []tea.Msg{apaga}, 10},
 		{"minutos dao a volta", linhaMinutos, []tea.Msg{esquerda}, 59},
 		{"minutos nao passam de 59", linhaMinutos, []tea.Msg{letras("6"), letras("1")}, 1},
@@ -139,16 +139,13 @@ func TestAvisaAcimaDoRecomendado(t *testing.T) {
 	if _, fala := m.reacao(); fala == aviso {
 		t.Error("1000 ainda é recomendado")
 	}
-	if m, _ = enviar(m, direita, baixo); m.valores[linhaTamanho] != 2000 {
-		t.Errorf("a seta foi para %d, quer 2000", m.valores[linhaTamanho])
+	if m, _ = enviar(m, direita, baixo); m.valores[linhaTamanho] != 1001 {
+		t.Errorf("a seta foi para %d, quer 1001", m.valores[linhaTamanho])
 	}
 	if _, fala := m.reacao(); fala != aviso {
 		t.Errorf("fala %q", fala)
 	}
 	m.valores[linhaTamanho], m.noTeste = 50_000, linhaTamanho
-	if m, _ = enviar(m, direita); m.valores[linhaTamanho] != 50_000 {
-		t.Errorf("a seta diminuiu para %d", m.valores[linhaTamanho])
-	}
 	m.noTeste = botaoIniciar
 	if m, _ = enviar(m, enter); m.atual != telaTeste || pedido.PorSegundo != 50_000 {
 		t.Errorf("deveria iniciar; tela %v, aviso %q", m.atual, m.aviso)
@@ -161,5 +158,42 @@ func TestAvisaAcimaDoRecomendadoNaSoma(t *testing.T) {
 	m.valores[linhaTamanho] = 501
 	if _, fala := m.reacao(); !strings.Contains(fala, "não é recomendado") {
 		t.Errorf("fala %q", fala)
+	}
+}
+
+func TestSegurarASetaAcelera(t *testing.T) {
+	esquerda := tea.KeyMsg{Type: tea.KeyLeft}
+	// apertar repete a tecla com uma pausa, em quadros, antes de cada uma.
+	apertar := func(m modelo, tecla tea.Msg, vezes, pausa int) modelo {
+		for range vezes {
+			m.quadro += pausa
+			m, _ = enviar(m, tecla)
+		}
+		return m
+	}
+	inicio, _, _ := nosDetalhes("http://localhost")
+	if m := apertar(inicio, direita, 37, 4); m.valores[linhaTamanho] != 137 {
+		t.Errorf("37 toques: %d, quer 137", m.valores[linhaTamanho])
+	}
+	m := apertar(inicio, direita, 100, 1)
+	if v := m.valores[linhaTamanho]; v < 10_000 || v%1000 != 0 {
+		t.Errorf("segurando: %d", v)
+	}
+	antes := m.valores[linhaTamanho]
+	if m = apertar(m, direita, 1, 20); m.valores[linhaTamanho] != antes+1 {
+		t.Errorf("depois de soltar, um toque foi de %d para %d", antes, m.valores[linhaTamanho])
+	}
+	visto100 := false
+	m.quadro += 20
+	for range 200 {
+		m = apertar(m, esquerda, 1, 1)
+		visto100 = visto100 || m.valores[linhaTamanho] == 100
+	}
+	if !visto100 || m.valores[linhaTamanho] != 1 {
+		t.Errorf("descendo: passou pelo 100 = %v, parou em %d", visto100, m.valores[linhaTamanho])
+	}
+	m.valores[linhaTamanho] = carga.MaximoDeRequisicoes
+	if m = apertar(m, direita, 1, 20); m.valores[linhaTamanho] != carga.MaximoDeRequisicoes {
+		t.Errorf("passou do máximo: %d", m.valores[linhaTamanho])
 	}
 }

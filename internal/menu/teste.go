@@ -26,17 +26,15 @@ const (
 	totalNoTeste
 )
 
-// numeros descreve os campos que são números. ←/→ passam pelos passos do
-// tamanho, e o tempo muda de um em um.
+// numeros descreve os campos que são números.
 var numeros = [botaoIniciar]struct {
 	nome   string
 	maximo int
-	passos []int
 }{
-	linhaTamanho:  {"Tamanho", carga.MaximoDeRequisicoes, []int{1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000}},
-	linhaHoras:    {"Horas", 23, nil},
-	linhaMinutos:  {"Minutos", 59, nil},
-	linhaSegundos: {"Segundos", 59, nil},
+	linhaTamanho:  {"Tamanho", carga.MaximoDeRequisicoes},
+	linhaHoras:    {"Horas", 23},
+	linhaMinutos:  {"Minutos", 59},
+	linhaSegundos: {"Segundos", 59},
 }
 
 const larguraDaColuna = 8 // "Segundos", o nome mais comprido
@@ -56,7 +54,8 @@ type ensaio struct {
 	iniciar func(carga.Plano) (Teste, error)
 
 	valores     [botaoIniciar]int
-	noTeste     int  // campo selecionado
+	noTeste     int // campo selecionado
+	seta        seta
 	digitando   bool // o próximo número continua o valor, em vez de começar outro
 	confirmando bool // a API é de fora, e falta o segundo enter
 
@@ -104,8 +103,10 @@ func (m modelo) teclaNosDetalhes(tecla string) modelo {
 	case "esc", "q":
 		m.atual = telaRequisicoes
 	case "up", "k", "shift+tab":
+		m.seta = seta{}
 		m.noTeste = (m.noTeste - 1 + totalNoTeste) % totalNoTeste
 	case "down", "j", "tab":
+		m.seta = seta{}
 		m.noTeste = (m.noTeste + 1) % totalNoTeste
 	case "left", "h":
 		m = m.mudarValor(-1)
@@ -158,23 +159,55 @@ func (m modelo) digitar(algarismo int, continua bool) modelo {
 	return m
 }
 
-func (m modelo) mudarValor(passo int) modelo {
+// seta lembra há quantos passos ←/→ está apertada.
+type seta struct {
+	sentido, seguidos int
+	quadro            int // do último passo
+}
+
+// O terminal não avisa quando a tecla é solta. Uma tecla segurada se repete umas 30
+// vezes por segundo, mais rápido do que alguém consegue apertar várias vezes.
+const quadrosEntreRepeticoes = int(100 * time.Millisecond / intervalo)
+
+func (s seta) apertar(sentido, quadro int) seta {
+	if sentido != s.sentido || quadro-s.quadro > quadrosEntreRepeticoes {
+		return seta{sentido: sentido, quadro: quadro}
+	}
+	return seta{sentido: sentido, seguidos: s.seguidos + 1, quadro: quadro}
+}
+
+// passo cresce enquanto a seta fica apertada: 1, 10, 100 e 1000.
+func (s seta) passo() int {
+	switch {
+	case s.seguidos < 12:
+		return 1
+	case s.seguidos < 36:
+		return 10
+	case s.seguidos < 72:
+		return 100
+	}
+	return 1000
+}
+
+func (m modelo) mudarValor(sentido int) modelo {
 	if m.noTeste == botaoIniciar {
 		return m
 	}
-	n, valor := numeros[m.noTeste], m.valores[m.noTeste]
-	if n.passos == nil { // como em um relógio, depois do 59 vem o 0
-		m.valores[m.noTeste] = (valor + passo + n.maximo + 1) % (n.maximo + 1)
+	maximo, valor := numeros[m.noTeste].maximo, m.valores[m.noTeste]
+	if m.noTeste != linhaTamanho { // como em um relógio, depois do 59 vem o 0
+		m.valores[m.noTeste] = (valor + sentido + maximo + 1) % (maximo + 1)
 		return m
 	}
-	if passo > 0 && valor >= n.passos[len(n.passos)-1] { // digitado, já é maior que todos
+	m.seta = m.seta.apertar(sentido, m.quadro)
+	passo := m.seta.passo()
+	if sentido > 0 {
+		m.valores[linhaTamanho] = min((valor/passo+1)*passo, maximo) // de 137, vai para 140
 		return m
 	}
-	i, exato := slices.BinarySearch(n.passos, valor)
-	if passo > 0 && !exato {
-		i-- // o próximo passo já é o maior mais perto
+	for passo > 1 && passo >= valor { // freia perto do fim, em vez de cair direto no 1
+		passo /= 10
 	}
-	m.valores[m.noTeste] = n.passos[max(0, min(i+passo, len(n.passos)-1))]
+	m.valores[linhaTamanho] = max((valor-1)/passo*passo, 1)
 	return m
 }
 
