@@ -46,9 +46,10 @@ type requisicoes struct {
 	lista       []requisicao.Requisicao
 	salvarLista func([]requisicao.Requisicao) error
 
-	linha     int  // linha selecionada na tela Requisições
-	escolhida int  // cartão selecionado, um índice de lista
-	apagando  bool // esperando a confirmação
+	linha     int      // linha selecionada na tela Requisições
+	escolhida int      // cartão selecionado, um índice de lista
+	marcadas  []string // nomes das que serão testadas juntas
+	apagando  bool     // esperando a confirmação
 
 	campos   [totalCampos]campo // o método e o botão não usam o texto
 	metodo   int                // índice em requisicao.Metodos
@@ -82,6 +83,12 @@ func (m modelo) teclaNaLista(tecla string) modelo {
 		if m.linha == linhaCartoes {
 			m.escolhida = (m.escolhida + 1) % total
 		}
+	case " ", "alt+ ", "alt+enter":
+		return m.marcar()
+	case "alt+left":
+		return m.marcarAndando(-1)
+	case "alt+right":
+		return m.marcarAndando(1)
 	case "i":
 		return m.abrirImportar()
 	case "t":
@@ -218,6 +225,10 @@ func (m modelo) guardar(lista []requisicao.Requisicao, escolhida int) modelo {
 		return m
 	}
 	m.lista, m.escolhida = lista, escolhida
+	// Quem foi apagada ou mudou de nome perde a marca.
+	m.marcadas = slices.DeleteFunc(slices.Clone(m.marcadas), func(nome string) bool {
+		return !slices.ContainsFunc(lista, func(r requisicao.Requisicao) bool { return r.Nome == nome })
+	})
 	return m.abrirRequisicoes()
 }
 
@@ -264,9 +275,15 @@ func (m modelo) verCartao(t tema, i, largura int) string {
 	dentro := largura - borda - 2 // um espaço de cada lado
 	metodo, nome := cortar(r.Metodo, dentro), cortar(r.Nome, dentro)
 	contorno, cor := lipgloss.RoundedBorder(), t.apagada
+	if m.marcada(r) {
+		metodo, cor = t.destacar(cortar(r.Metodo+" ✓", dentro)), t.destaque
+	}
 	if i == m.escolhida && m.linha == linhaCartoes {
 		contorno, cor = lipgloss.ThickBorder(), t.destaque
-		metodo, nome = t.destacar(metodo), t.destacar(nome)
+		nome = t.destacar(nome)
+		if !m.marcada(r) {
+			metodo = t.destacar(metodo)
+		}
 	}
 	return lipgloss.NewStyle().
 		Border(contorno).
@@ -373,6 +390,8 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Preocupada, "Falta usar as tags: tecle e."
 	case m.atual == telaDetalhes && m.importou:
 		return personagem.Feliz, "Pronto, já pus os campos!"
+	case m.atual == telaDetalhes && m.emGrupo():
+		return personagem.Focada, "Juntas! Quantas por segundo?"
 	case m.atual == telaDetalhes:
 		return personagem.Focada, "Quantas por segundo?"
 	case m.linha == linhaImportar:
@@ -381,6 +400,10 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Neutra, "Voltar para o menu?"
 	case len(m.lista) == 0:
 		return personagem.Neutra, "Crie a primeira!"
+	case m.linha == linhaCartoes && m.emGrupo():
+		return personagem.Feliz, fmt.Sprintf("%d juntas! Aperte enter.", len(m.alvos()))
+	case m.linha == linhaCartoes && len(m.marcadas) == 1:
+		return personagem.Focada, "Marque mais uma com espaço."
 	case m.linha == linhaCriar:
 		return personagem.Neutra, "Uma nova? Boa!"
 	default:

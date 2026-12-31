@@ -88,13 +88,16 @@ func (m modelo) larguraDoTexto() int { return m.larguraDoPainel() - 2*margem }
 func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	switch m.atual {
 	case telaRequisicoes:
-		return m.escrever("Requisições"), m.verLista(t), m.ajuda("←/→ já criadas · ↑/↓ mover · enter escolher\ni importar arquivo · t tags · esc voltar",
-			"←/→ já criadas · ↑/↓ mover\ni importar · t tags · esc")
+		return m.escrever("Requisições"), m.verLista(t), m.ajuda("setas mover · enter abrir · alt+enter marcar várias\ni importar arquivo · t tags · esc voltar",
+			"alt+enter marcar várias\ni importar · t tags · esc")
 	case telaFormulario:
 		return m.tituloDoFormulario(), m.verFormulario(t), m.ajuda("↑/↓ campo · ←/→ mover\nctrl+s salvar · ctrl+t tags · esc cancelar",
 			"↑/↓ campo · esc cancelar\nctrl+s salvar · ctrl+t tags")
 	case telaDetalhes:
-		nome := m.escreverNome(m.lista[m.escolhida].Nome, cortar)
+		nome := m.tituloDosDetalhes()
+		if m.emGrupo() {
+			return nome, m.verDetalhes(t), "↑/↓ mover · ←/→ mudar\nesc voltar"
+		}
 		return nome, m.verDetalhes(t), m.ajuda("↑/↓ mover · ←/→ mudar · e editar · x apagar\ni importar tags · t ver tags · esc voltar",
 			"i importar · t tags · esc\ne editar · x apagar")
 	case telaImportar:

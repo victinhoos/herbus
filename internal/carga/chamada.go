@@ -23,6 +23,9 @@ const interrompida = "interrompida" // o usuário parou o teste antes da respost
 // Resultado é o que aconteceu com uma requisição.
 type Resultado struct {
 	Numero  int // ordem de envio, a partir de 1
+	Chamada int // qual das do plano
+	Nome    string
+	Metodo  string
 	Inicio  time.Time
 	Duracao time.Duration
 	Codigo  int    // 0 se não houve resposta completa
@@ -30,6 +33,9 @@ type Resultado struct {
 	URL     string // com as tags já trocadas
 	Tags    string // os valores usados
 }
+
+// falhou vale para as sem resposta e para os códigos 4xx e 5xx.
+func (r Resultado) falhou() bool { return r.Codigo == 0 || r.Codigo >= 400 }
 
 // Descricao é o resultado em palavras, como "Not Found" para o código 404.
 func (r Resultado) Descricao() string {
@@ -80,10 +86,11 @@ func montar(ctx context.Context, r requisicao.Requisicao) (*http.Request, error)
 	return req, nil
 }
 
-// chamar troca as tags, faz uma requisição e mede até o fim da resposta.
-func chamar(ctx context.Context, cliente *http.Client, p Plano, numero int) Resultado {
-	r, usadas := p.Requisicao.Preencher(numero, p.Dados)
-	res := Resultado{Numero: numero, URL: r.URL, Tags: usadas, Inicio: time.Now()}
+// chamar troca as tags, faz uma requisição e mede até o fim da resposta. A vez conta
+// só as dessa chamada: assim cada uma usa todas as linhas dos seus dados.
+func chamar(ctx context.Context, cliente *http.Client, c Chamada, vez int) Resultado {
+	r, usadas := c.Requisicao.Preencher(vez, c.Dados)
+	res := Resultado{Nome: r.Nome, Metodo: r.Metodo, URL: r.URL, Tags: usadas, Inicio: time.Now()}
 	req, err := montar(ctx, r)
 	if err == nil {
 		var resposta *http.Response

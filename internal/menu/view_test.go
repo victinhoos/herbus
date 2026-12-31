@@ -2,6 +2,7 @@ package menu
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,17 @@ func todasAsTelas(base modelo) []modelo {
 			m.campos[i%totalCampos] = novoCampo(longo)
 		}
 		telas = append(telas, m)
+		if atual == telaRequisicoes || atual == telaDetalhes || atual == telaTeste { // várias juntas
+			m.lista = slices.Clone(m.lista)
+			for i := range m.lista {
+				m.lista[i].Nome = fmt.Sprint(i, m.lista[i].Nome)
+				m.marcadas = append(m.marcadas, m.lista[i].Nome)
+				m.resumo.Partes = append(m.resumo.Partes, carga.Parte{Nome: m.lista[i].Nome, Metodo: "DELETE", Concluidas: 1, Erros: 1, Media: 9999 * time.Millisecond})
+			}
+			telas = append(telas, m)
+			m.resumo.Acabou = false
+			telas = append(telas, m)
+		}
 	}
 	for h, i := personagem.Neutra, 0; i < 8; h, i = h.Proximo(), i+1 {
 		m := base

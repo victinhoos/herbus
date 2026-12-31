@@ -8,32 +8,29 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"herbus/internal/requisicao"
 )
 
 // arquivo é o CSV do teste, com uma linha por requisição.
 type arquivo struct {
-	nome   string
-	f      *os.File
-	csv    *csv.Writer
-	metodo string
+	nome string
+	f    *os.File
+	csv  *csv.Writer
 }
 
 // criarArquivo usa ponto e vírgula e vírgula decimal, como as planilhas em português.
-func criarArquivo(pasta string, r requisicao.Requisicao, agora time.Time) (*arquivo, error) {
+func criarArquivo(pasta, teste string, agora time.Time) (*arquivo, error) {
 	if err := os.MkdirAll(pasta, 0o755); err != nil {
 		return nil, err
 	}
-	nome := filepath.Join(pasta, agora.Format("2006-01-02_15-04-05.000")+"_"+paraNome(r.Nome)+".csv")
+	nome := filepath.Join(pasta, agora.Format("2006-01-02_15-04-05.000")+"_"+paraNome(teste)+".csv")
 	// Só o usuário lê, porque a URL pode ter um token.
 	f, err := os.OpenFile(nome, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	a := &arquivo{nome: nome, f: f, csv: csv.NewWriter(f), metodo: r.Metodo}
+	a := &arquivo{nome: nome, f: f, csv: csv.NewWriter(f)}
 	a.csv.Comma = ';'
-	a.csv.Write([]string{"numero", "inicio", "metodo", "url", "tempo_ms", "codigo", "resultado", "tags"})
+	a.csv.Write([]string{"numero", "inicio", "metodo", "url", "tempo_ms", "codigo", "resultado", "tags", "requisicao"})
 	return a, a.gravar()
 }
 
@@ -46,12 +43,13 @@ func (a *arquivo) escrever(r Resultado) error {
 	return a.csv.Write([]string{
 		strconv.Itoa(r.Numero),
 		r.Inicio.Format("2006-01-02 15:04:05.000"),
-		a.metodo,
+		r.Metodo,
 		r.URL,
 		strings.Replace(ms, ".", ",", 1),
 		codigo,
 		r.Descricao(),
 		r.Tags,
+		r.Nome,
 	})
 }
 

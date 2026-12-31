@@ -72,7 +72,7 @@ func TestAchaOGargalo(t *testing.T) {
 	}))
 	defer api.Close()
 	p := plano(api.URL, 30, 4*time.Second)
-	p.Requisicao.Metodo = "GET" // assim o servidor percebe quando a conexão cai
+	p.Chamadas[0].Requisicao.Metodo = "GET" // assim o servidor percebe quando a conexão cai
 	teste, err := Iniciar(p, t.TempDir())
 	if err != nil {
 		t.Fatal(err)

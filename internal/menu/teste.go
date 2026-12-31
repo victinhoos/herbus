@@ -67,8 +67,12 @@ type ensaio struct {
 
 func (m modelo) plano() carga.Plano {
 	v := m.valores
+	var chamadas []carga.Chamada
+	for _, r := range m.alvos() {
+		chamadas = append(chamadas, carga.Chamada{Requisicao: r})
+	}
 	return carga.Plano{
-		Requisicao: m.lista[m.escolhida],
+		Chamadas:   chamadas,
 		PorSegundo: v[linhaTamanho],
 		Duracao: time.Duration(v[linhaHoras])*time.Hour + time.Duration(v[linhaMinutos])*time.Minute +
 			time.Duration(v[linhaSegundos])*time.Second,
@@ -78,6 +82,10 @@ func (m modelo) plano() carga.Plano {
 func (m modelo) abrirDetalhes() modelo {
 	m.atual, m.noTeste, m.digitando = telaDetalhes, linhaTamanho, false
 	m.importou = false
+	if m.emGrupo() { // cada uma tem os seus dados, que só são lidos ao iniciar
+		m.dados, m.erroDados = nil, nil
+		return m
+	}
 	return m.carregarDados()
 }
 
@@ -88,6 +96,10 @@ func (m modelo) teclaNosDetalhes(tecla string) modelo {
 	digitando := m.digitando
 	m.digitando = false
 
+	if m.emGrupo() && (tecla == "e" || tecla == "i" || tecla == "x") {
+		m.aviso = "Isso é só com uma por vez."
+		return m
+	}
 	switch tecla {
 	case "esc", "q":
 		m.atual = telaRequisicoes
@@ -169,14 +181,19 @@ func (m modelo) iniciarTeste(confirmado bool) modelo {
 		m.aviso = err.Error()
 		return m
 	}
-	if p.Requisicao.Dados != "" { // o arquivo pode ter mudado desde que foi importado
-		if m = m.carregarDados(); m.erroDados != nil {
-			m.aviso = m.erroDados.Error()
+	for i := range p.Chamadas {
+		c := &p.Chamadas[i]
+		if c.Requisicao.Dados == "" {
+			continue
+		}
+		// O arquivo pode ter mudado desde que foi importado.
+		var err error
+		if c.Dados, err = m.lerDados(c.Requisicao.Dados); err != nil {
+			m.aviso = err.Error()
 			return m
 		}
-		p.Dados = m.dados
 	}
-	if !carga.Local(p.Requisicao.URL) && !confirmado {
+	if !p.Local() && !confirmado {
 		m.confirmando = true
 		return m
 	}
@@ -190,7 +207,6 @@ func (m modelo) iniciarTeste(confirmado bool) modelo {
 	return m
 }
 
-// teclaNoTeste para o teste e, depois que ele acaba, volta para os detalhes.
 // acompanharTeste atualiza os números a cada quadro. A expressão muda no máximo uma vez
 // por segundo, para o rosto não tremer quando a API falha de vez em quando.
 func (m modelo) acompanharTeste() modelo {
@@ -201,6 +217,7 @@ func (m modelo) acompanharTeste() modelo {
 	return m
 }
 
+// teclaNoTeste para o teste e, depois que ele acaba, volta para os detalhes.
 func (m modelo) teclaNoTeste(tecla string) modelo {
 	acabou := m.resumo.Acabou
 	switch tecla {
@@ -220,7 +237,7 @@ func (m modelo) teclaNoTeste(tecla string) modelo {
 
 func (m modelo) verDetalhes(t tema) string {
 	p := m.plano()
-	endereco := t.apagar(cortar(p.Requisicao.Metodo+" "+p.Requisicao.URL, m.larguraDoTexto()))
+	endereco := t.apagar(cortar(m.enderecos(), m.larguraDoTexto()))
 	tamanho := m.verNumero(t, linhaTamanho, strconv.Itoa(m.valores[linhaTamanho]))
 
 	// O tempo é um relógio: os nomes em cima e os números embaixo.
@@ -236,6 +253,15 @@ func (m modelo) verDetalhes(t tema) string {
 	}
 	divisa := t.apagar(" │ ")
 
+	porSegundo, arquivo := " por segundo", ""
+	if m.emGrupo() {
+		porSegundo = " de cada"
+		if m.larguraDoTexto() >= 45 {
+			porSegundo = " por segundo, de cada uma"
+		}
+	} else {
+		arquivo = m.resumoDosDados()
+	}
 	botao := "Iniciar"
 	if m.confirmando {
 		botao = "Iniciar mesmo assim"
@@ -250,8 +276,8 @@ func (m modelo) verDetalhes(t tema) string {
 	}
 	return strings.Join([]string{
 		endereco,
-		m.rotulo(t, linhaTamanho) + tamanho + t.apagar(" por segundo"),
-		t.apagar(cortar(m.resumoDosDados(), m.larguraDoTexto())),
+		m.rotulo(t, linhaTamanho) + tamanho + t.apagar(porSegundo),
+		t.apagar(cortar(arquivo, m.larguraDoTexto())),
 		strings.Join(nomes, divisa),
 		strings.Join(tempos, divisa),
 		botao,
@@ -295,14 +321,19 @@ func (m modelo) verTeste(t tema) string {
 		tempos = "Nenhuma resposta."
 	}
 	linhas := []string{barra(t, r.Concluidas, r.Total, largura), progresso, t.destacar(cortar(codigos(r), largura)), tempos}
-	if r.Acabou {
+	if len(r.Partes) > 1 {
+		linhas = append(linhas[:3], verPartes(r.Partes, largura)...)
+	}
+	for i := range linhas {
+		linhas[i] = cortar(linhas[i], largura)
+	}
+	if r.Acabou && len(r.Partes) > 1 { // as partes ocuparam o lugar da pasta
+		linhas = append(linhas, t.apagar(cortarInicio(r.Arquivo, largura)))
+	} else if r.Acabou {
 		pasta, nome := filepath.Split(r.Arquivo)
 		linhas = append(linhas, t.apagar(cortar("Salvo em "+pasta, largura)), t.apagar(cortarInicio(nome, largura)))
 	} else {
 		linhas = append(linhas, t.apagar(cortar(agora(r), largura)))
-	}
-	for i := range linhas[:4] {
-		linhas[i] = cortar(linhas[i], largura)
 	}
 	return strings.Join(linhas, "\n")
 }

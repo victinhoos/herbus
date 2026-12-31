@@ -3,6 +3,7 @@ package carga
 import (
 	"context"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 )
@@ -38,7 +39,8 @@ type Resumo struct {
 	Media, Maxima time.Duration // só das que tiveram resposta
 	MediaInicial  time.Duration // das primeiras rodadas
 	Recente       Janela
-	PorSegundo    int           // o que foi pedido
+	PorSegundo    int           // o que foi pedido, somando todas as requisições
+	Partes        []Parte       // uma para cada requisição
 	Atrasadas     int           // sem resposta depois que a rodada seguinte já saiu
 	GargaloEm     time.Duration // quando o primeiro gargalo apareceu; 0 se não houve
 	Decorrido     time.Duration
@@ -47,6 +49,30 @@ type Resumo struct {
 	Acabou        bool  // o CSV está completo
 	Erro          error // ao gravar o CSV
 }
+
+// Parte é a contagem de uma das requisições do teste.
+type Parte struct {
+	Nome, Metodo      string
+	Concluidas, Erros int
+	Media             time.Duration // das que tiveram resposta
+	respondidas       int
+	soma              time.Duration
+}
+
+func (p *Parte) contar(r Resultado) {
+	p.Concluidas++
+	if r.falhou() {
+		p.Erros++
+	}
+	if r.Codigo != 0 {
+		p.respondidas++
+		p.soma += r.Duracao
+		p.Media = p.soma / time.Duration(p.respondidas)
+	}
+}
+
+// PorcentoDeErros vai de 0 a 100.
+func (p Parte) PorcentoDeErros() int { return 100 * p.Erros / max(1, p.Concluidas) }
 
 // Respondidas são as que receberam algum código, mesmo que de erro.
 func (r Resumo) Respondidas() int { return r.Concluidas - r.PorCodigo[0] }
@@ -68,13 +94,17 @@ func Iniciar(p Plano, pasta string) (*Teste, error) {
 		return nil, err
 	}
 	agora := time.Now()
-	csv, err := criarArquivo(pasta, p.Requisicao, agora)
+	csv, err := criarArquivo(pasta, p.nome(), agora)
 	if err != nil {
 		return nil, err
 	}
 	ctx, parar := context.WithCancel(context.Background())
 	t := &Teste{plano: p, csv: csv, parar: parar, inicio: agora, fim: make(chan struct{})}
-	t.resumo = Resumo{Total: p.Total(), PorSegundo: p.PorSegundo, PorCodigo: map[int]int{}, Arquivo: csv.nome}
+	t.resumo = Resumo{Total: p.Total(), PorSegundo: p.porRodada(), PorCodigo: map[int]int{}, Arquivo: csv.nome}
+
+	for _, c := range p.Chamadas {
+		t.resumo.Partes = append(t.resumo.Partes, Parte{Nome: c.Requisicao.Nome, Metodo: c.Requisicao.Metodo})
+	}
 
 	resultados := make(chan Resultado, simultaneas)
 	go t.disparar(ctx, resultados)
@@ -100,7 +130,7 @@ func (t *Teste) Resumo() Resumo {
 	t.trava.Lock()
 	defer t.trava.Unlock()
 	r := t.resumo
-	r.PorCodigo = maps.Clone(r.PorCodigo)
+	r.PorCodigo, r.Partes = maps.Clone(r.PorCodigo), slices.Clone(r.Partes)
 	if !r.Acabou {
 		t.medir(&r)
 	}
@@ -122,7 +152,7 @@ func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 	defer cliente.CloseIdleConnections()
 	vagas := make(chan struct{}, simultaneas)
 	proxima := t.inicio
-	numero := 0
+	numero, vez := 0, 0
 	for range t.plano.rodadas() {
 		// Um atraso grande não é compensado, porque juntaria rodadas acima do limite.
 		if limite := time.Now().Add(-folga); proxima.Before(limite) {
@@ -132,21 +162,26 @@ func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 			return
 		}
 		t.novaRodada(numero)
+		// Uma de cada por vez, para todas começarem juntas.
 		for range t.plano.PorSegundo {
-			select {
-			case vagas <- struct{}{}:
-			case <-envio.Done():
-				return
+			vez++
+			for qual, chamada := range t.plano.Chamadas {
+				select {
+				case vagas <- struct{}{}:
+				case <-envio.Done():
+					return
+				}
+				numero++
+				n, v := numero, vez
+				emVoo.Add(1)
+				go func() {
+					defer emVoo.Done()
+					r := chamar(ctx, cliente, chamada, v)
+					r.Numero, r.Chamada = n, qual
+					<-vagas
+					resultados <- r
+				}()
 			}
-			numero++
-			n := numero
-			emVoo.Add(1)
-			go func() {
-				defer emVoo.Done()
-				r := chamar(ctx, cliente, t.plano, n)
-				<-vagas
-				resultados <- r
-			}()
 		}
 		proxima = proxima.Add(time.Second)
 	}
@@ -206,7 +241,8 @@ func (t *Teste) contar(r Resultado) {
 	}
 	s.Concluidas++
 	s.PorCodigo[r.Codigo]++
-	t.medidor.contar(r, int(time.Since(t.inicio)/time.Second), t.plano.PorSegundo)
+	t.medidor.contar(r, int(time.Since(t.inicio)/time.Second), s.PorSegundo)
+	s.Partes[r.Chamada].contar(r)
 	if r.Codigo == 0 {
 		s.SemRespostaJa++
 		return

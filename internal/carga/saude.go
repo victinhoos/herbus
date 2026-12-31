@@ -92,7 +92,7 @@ func (m *medidor) contar(r Resultado, segundo, porSegundo int) {
 		*b = balde{segundo: segundo}
 	}
 	b.concluidas++
-	if r.Codigo == 0 || r.Codigo >= 400 {
+	if r.falhou() {
 		b.erros++
 	}
 	if r.Codigo == 0 {

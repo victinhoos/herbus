@@ -27,22 +27,33 @@ const (
 	limiteFora  = 50
 )
 
-// Plano é o teste pedido: a cada segundo da duração, dispara PorSegundo requisições
-// ao mesmo tempo.
+// Plano é o teste pedido: a cada segundo da duração, dispara PorSegundo vezes cada uma
+// das chamadas, todas ao mesmo tempo.
 type Plano struct {
+	Chamadas   []Chamada
+	PorSegundo int // de cada uma
+	Duracao    time.Duration
+}
+
+// Chamada é uma requisição do teste.
+type Chamada struct {
 	Requisicao requisicao.Requisicao
 	Dados      requisicao.Dados // valores para as tags; nil usa só as prontas
-	PorSegundo int
-	Duracao    time.Duration
 }
 
 // Validar explica o que impede o teste, em um texto que cabe na fala da personagem.
 func (p Plano) Validar() error {
-	if err := p.Requisicao.Validar(); err != nil {
-		return err
+	if len(p.Chamadas) == 0 {
+		return errors.New("Falta escolher a requisição.")
 	}
+	for _, c := range p.Chamadas {
+		if err := c.Requisicao.Validar(); err != nil {
+			return err
+		}
+	}
+	// O limite vale para a soma: juntar requisições não pode ser um jeito de passar dele.
 	limite := limiteFora
-	if Local(p.Requisicao.URL) {
+	if p.Local() {
 		limite = LimiteLocal
 	}
 	switch {
@@ -50,7 +61,9 @@ func (p Plano) Validar() error {
 		return errors.New("Falta o tamanho do teste.")
 	case p.Duracao <= 0:
 		return errors.New("Falta o tempo do teste.")
-	case p.PorSegundo > limite:
+	case p.porRodada() > limite && len(p.Chamadas) > 1:
+		return fmt.Errorf("O limite é %d de cada.", limite/len(p.Chamadas))
+	case p.porRodada() > limite:
 		return fmt.Errorf("O limite é %d por segundo.", limite)
 	case p.Total() > MaximoDeRequisicoes:
 		return errors.New("Passou de 1 milhão no total.")
@@ -59,9 +72,30 @@ func (p Plano) Validar() error {
 }
 
 // Total é quantas requisições o teste dispara até o fim.
-func (p Plano) Total() int { return p.PorSegundo * p.rodadas() }
+func (p Plano) Total() int { return p.porRodada() * p.rodadas() }
+
+func (p Plano) porRodada() int { return p.PorSegundo * len(p.Chamadas) }
 
 func (p Plano) rodadas() int { return int(p.Duracao / time.Second) }
+
+// Local diz se todas as chamadas são para este computador.
+func (p Plano) Local() bool {
+	for _, c := range p.Chamadas {
+		if !Local(c.Requisicao.URL) {
+			return false
+		}
+	}
+	return true
+}
+
+// nome junta os nomes das requisições.
+func (p Plano) nome() string {
+	var nomes []string
+	for _, c := range p.Chamadas {
+		nomes = append(nomes, c.Requisicao.Nome)
+	}
+	return strings.Join(nomes, " e ")
+}
 
 // Local diz se o endereço é deste computador.
 func Local(endereco string) bool {

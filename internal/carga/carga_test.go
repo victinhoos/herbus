@@ -19,7 +19,7 @@ import (
 
 func plano(url string, porSegundo int, duracao time.Duration) Plano {
 	return Plano{
-		Requisicao: requisicao.Requisicao{Nome: "Criar usuário/teste", Metodo: "POST", URL: url},
+		Chamadas:   []Chamada{{Requisicao: requisicao.Requisicao{Nome: "Criar usuário/teste", Metodo: "POST", URL: url}}},
 		PorSegundo: porSegundo,
 		Duracao:    duracao,
 	}
@@ -64,8 +64,8 @@ func TestCadaRequisicaoViraUmaLinha(t *testing.T) {
 	}))
 	defer api.Close()
 	p := plano(api.URL, 20, 2*time.Second)
-	p.Requisicao.Corpo = json.RawMessage("{\n \"a\": 1\n}")
-	p.Requisicao.Cabecalhos = map[string]string{"X-Id": "7"}
+	p.Chamadas[0].Requisicao.Corpo = json.RawMessage("{\n \"a\": 1\n}")
+	p.Chamadas[0].Requisicao.Cabecalhos = map[string]string{"X-Id": "7"}
 
 	r, linhas := rodar(t, p)
 	if !r.Acabou || r.Erro != nil || r.Concluidas != 40 || r.PorCodigo[200] != 20 || r.PorCodigo[404] != 20 || r.Erros() != 20 {
@@ -127,7 +127,7 @@ func TestParar(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer api.Close()
 	p := plano(api.URL, 1, time.Hour)
-	p.Requisicao.Metodo = "GET" // assim o servidor percebe quando a conexão cai
+	p.Chamadas[0].Requisicao.Metodo = "GET" // assim o servidor percebe quando a conexão cai
 	teste, err := Iniciar(p, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestTagsMudamEmCadaRequisicao(t *testing.T) {
 	}))
 	defer api.Close()
 	p := plano(api.URL+"/@id", 30, time.Second)
-	p.Requisicao.Corpo = json.RawMessage(`{"email": "@aleatorio@outlook.com"}`)
+	p.Chamadas[0].Requisicao.Corpo = json.RawMessage(`{"email": "@aleatorio@outlook.com"}`)
 	_, linhas := rodar(t, p)
 	for _, l := range linhas {
 		// O CSV precisa dizer exatamente o que foi enviado.
@@ -213,5 +213,63 @@ func TestTagsMudamEmCadaRequisicao(t *testing.T) {
 	}
 	if len(linhas) != 30 {
 		t.Errorf("%d linhas", len(linhas))
+	}
+}
+
+// Um GET e um POST juntos: cada um com a sua carga, a sua conta e os seus dados.
+func TestVariasRequisicoesJuntas(t *testing.T) {
+	t.Parallel()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer api.Close()
+	p := plano(api.URL+"/@valor", 10, 2*time.Second)
+	p.Chamadas = append(p.Chamadas, Chamada{Requisicao: requisicao.Requisicao{Nome: "Buscar", Metodo: "GET", URL: api.URL + "/@id"}})
+	p.Chamadas[0].Dados = requisicao.Dados{{"valor": json.RawMessage(`"a"`)}, {"valor": json.RawMessage(`"b"`)}}
+	r, linhas := rodar(t, p)
+	if r.Total != 40 || r.Concluidas != 40 || len(r.Partes) != 2 {
+		t.Fatalf("resumo = %+v", r)
+	}
+	if post, get := r.Partes[0], r.Partes[1]; post.Concluidas != 20 || post.PorcentoDeErros() != 100 || get.Concluidas != 20 || get.Erros != 0 || get.Nome != "Buscar" {
+		t.Errorf("partes = %+v", r.Partes)
+	}
+	vistas, naPrimeira := map[string]int{}, map[string]int{}
+	for _, l := range linhas {
+		vistas[l[2]+" "+strings.TrimPrefix(l[3], api.URL)+" "+l[8]]++
+		if n, _ := strconv.Atoi(l[0]); n <= 20 {
+			naPrimeira[l[2]]++
+		}
+	}
+	if vistas["POST /a Criar usuário/teste"] != 10 || vistas["POST /b Criar usuário/teste"] != 10 || vistas["GET /20 Buscar"] != 1 {
+		t.Errorf("linhas = %v", vistas)
+	}
+	if naPrimeira["GET"] != 10 || naPrimeira["POST"] != 10 {
+		t.Errorf("a primeira rodada teve %v, quer 10 de cada", naPrimeira)
+	}
+}
+
+// Juntar requisições não pode passar dos limites.
+func TestLimiteValeParaASoma(t *testing.T) {
+	const local, fora = "http://localhost", "http://exemplo.com"
+	for i, c := range []struct {
+		urls       []string
+		porSegundo int
+		passa      bool
+	}{
+		{[]string{local, local}, 500, true},
+		{[]string{local, local}, 501, false},
+		{[]string{local, fora}, 25, true},
+		{[]string{local, fora}, 26, false},
+		{nil, 1, false},
+	} {
+		p := Plano{PorSegundo: c.porSegundo, Duracao: time.Second}
+		for _, u := range c.urls {
+			p.Chamadas = append(p.Chamadas, Chamada{Requisicao: requisicao.Requisicao{Nome: "A", Metodo: "GET", URL: u}})
+		}
+		if err := p.Validar(); (err == nil) != c.passa {
+			t.Errorf("%d: erro = %v, deveria passar = %v", i, err, c.passa)
+		}
 	}
 }

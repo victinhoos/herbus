@@ -49,6 +49,7 @@ func (m modelo) abrirImportar() modelo {
 		m.linha = linhaCriar
 	}
 	m.atual, m.aviso = telaImportar, ""
+	m.marcadas = nil // o arquivo é para uma requisição só
 	pastas := []string{m.pasta, m.pastaInicial}
 	if atual := m.arquivoAtual(); atual != "" {
 		pastas = append([]string{filepath.Dir(atual)}, pastas...)
