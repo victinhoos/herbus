@@ -16,6 +16,9 @@ const (
 
 	alturaMinimaGrande = 13 // o que a lista de itens ocupa com a fonte grande
 
+	larguraRequisicoes = 60 // os cartões e as URLs precisam de espaço
+
+	margem      = 2 // colunas entre a borda e o texto
 	borda       = 2 // um caractere de cada lado
 	espacoEntre = 3 // colunas entre o painel e a arte
 )
@@ -48,9 +51,9 @@ func (m modelo) desenhar(c cena) string {
 }
 
 func (m modelo) painel(t tema, fala string) string {
-	largura, altura := larguraNormal, alturaNormal
+	altura := alturaNormal
 	if m.fonteGrande() {
-		largura, altura = larguraGrande, alturaGrande
+		altura = alturaGrande
 	}
 	altura = min(altura, m.altura-borda) // encolhe em janelas baixas
 
@@ -59,17 +62,41 @@ func (m modelo) painel(t tema, fala string) string {
 	return lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(t.destaque).
-		Padding(0, 2).
-		Width(largura).
+		Padding(0, margem).
+		Width(m.larguraDoPainel()).
 		Height(altura).
 		Render(empilhar(altura, t.destacar(titulo), corpo, t.apagar(ajuda), fala))
 }
 
+func (m modelo) larguraDoPainel() int {
+	switch m.atual {
+	case telaRequisicoes, telaFormulario, telaDetalhes:
+		// Só alarga se ainda sobrar lugar para a personagem.
+		if m.largura >= larguraRequisicoes+borda+espacoEntre+colunasDoRosto {
+			return larguraRequisicoes
+		}
+	}
+	if m.fonteGrande() {
+		return larguraGrande
+	}
+	return larguraNormal
+}
+
+func (m modelo) larguraDoTexto() int { return m.larguraDoPainel() - 2*margem }
+
 // conteudo devolve o que a tela atual mostra no painel.
 func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	switch m.atual {
-	case telaPlay:
-		return m.escrever("Play"), "O motor de carga ainda não foi\nconstruído.", "esc voltar"
+	case telaRequisicoes:
+		return m.escrever("Requisições"), m.verLista(t), "←/→ já criadas · ↑/↓ mover\nenter escolher · esc voltar"
+	case telaFormulario:
+		titulo = "Editar"
+		if m.criando() {
+			titulo = "Nova"
+		}
+		return m.escrever(titulo), m.verFormulario(t), "↑/↓ campo · ←/→ mover\nctrl+s salvar · esc cancelar"
+	case telaDetalhes:
+		return m.escrever("Requisição"), m.verDetalhes(t), "e editar · x apagar\nesc voltar"
 	case telaHistorico:
 		return m.escrever("Histórico"), "Nenhum teste executado ainda.", "esc voltar"
 	case telaConfig:

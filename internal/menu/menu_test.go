@@ -35,11 +35,11 @@ func TestNavegacao(t *testing.T) {
 		teclas []tea.Msg
 		quer   tela
 	}{
-		{"play", []tea.Msg{enter}, telaPlay},
+		{"play", []tea.Msg{enter}, telaRequisicoes},
 		{"historico", []tea.Msg{baixo, enter}, telaHistorico},
 		{"config", []tea.Msg{baixo, baixo, enter}, telaConfig},
 		{"esc volta", []tea.Msg{enter, esc}, telaMenu},
-		{"cursor da a volta", []tea.Msg{cima, baixo, enter}, telaPlay},
+		{"cursor da a volta", []tea.Msg{cima, baixo, enter}, telaRequisicoes},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {

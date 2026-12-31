@@ -31,7 +31,7 @@ func TestSalvarECarregar(t *testing.T) {
 
 func TestArquivoEstragado(t *testing.T) {
 	pastaTemporaria(t)
-	arquivo, err := caminho()
+	arquivo, err := Caminho(nomeDoArquivo)
 	if err != nil {
 		t.Fatal(err)
 	}

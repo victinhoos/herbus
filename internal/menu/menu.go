@@ -6,7 +6,7 @@
 //   - View:   transforma o estado em texto (fica em view.go)
 //
 // A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
-// e as transições em transicao.go.
+// e as transições em transicao.go. As telas do Play ficam em requisicoes.go.
 package menu
 
 import (
@@ -17,6 +17,7 @@ import (
 
 	"herbus/internal/config"
 	"herbus/internal/personagem"
+	"herbus/internal/requisicao"
 )
 
 // A animação avança um quadro a cada intervalo.
@@ -31,8 +32,10 @@ const (
 type tela int
 
 const (
-	telaMenu tela = iota
-	telaPlay
+	telaMenu        tela = iota
+	telaRequisicoes      // lista das requisições salvas
+	telaFormulario       // criar ou editar uma
+	telaDetalhes         // a escolhida
 	telaHistorico
 	telaConfig
 	telaExpressoes // galeria para ver todas as expressões
@@ -47,7 +50,7 @@ type item struct {
 }
 
 var itens = []item{
-	{"Play", telaPlay, personagem.Focada, "Bora testar essa API?"},
+	{"Play", telaRequisicoes, personagem.Focada, "Bora testar essa API?"},
 	{"Histórico", telaHistorico, personagem.Neutra, "Quer rever os testes?"},
 	{"Config", telaConfig, personagem.Neutra, "Vamos mudar o visual?"},
 	{"Exit", telaSair, personagem.Triste, "Já vai embora?"},
@@ -67,6 +70,7 @@ type modelo struct {
 	galeria     personagem.Humor // expressão exibida em telaExpressoes
 	quadro      int              // quadro atual da animação
 	ultimaTecla int              // quadro em que a última tecla foi apertada
+	requisicoes
 	transicoes
 }
 
@@ -77,10 +81,19 @@ func proximoQuadro() tea.Cmd {
 	return tea.Tick(intervalo, func(time.Time) tea.Msg { return quadroMsg{} })
 }
 
-// Executar abre o menu e só retorna quando o usuário sai. A função salvar é chamada
-// a cada mudança em Config.
-func Executar(cfg config.Config, salvar func(config.Config) error) error {
-	inicial := modelo{cfg: cfg, salvar: salvar}
+// Dados é o que o menu recebe de fora. As funções são chamadas a cada mudança, e o
+// menu não sabe onde elas guardam as coisas.
+type Dados struct {
+	Config            config.Config
+	SalvarConfig      func(config.Config) error
+	Requisicoes       []requisicao.Requisicao
+	SalvarRequisicoes func([]requisicao.Requisicao) error
+}
+
+// Executar abre o menu e só retorna quando o usuário sai.
+func Executar(d Dados) error {
+	inicial := modelo{cfg: d.Config, salvar: d.SalvarConfig}
+	inicial.lista, inicial.salvarLista = d.Requisicoes, d.SalvarRequisicoes
 	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
 	if err != nil {
 		return fmt.Errorf("abrir o menu: %w", err)
@@ -113,6 +126,9 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
+		if m.atual == telaFormulario {
+			return m.teclaNoFormulario(msg), nil
+		}
 		if m.atual == telaMenu {
 			return m.teclaNoMenu(msg.String())
 		}
@@ -133,6 +149,9 @@ func (m modelo) teclaNoMenu(tecla string) (modelo, tea.Cmd) {
 		if destino == telaSair {
 			return m, tea.Quit
 		}
+		if destino == telaRequisicoes {
+			return m.abrirRequisicoes(), nil
+		}
 		m.atual = destino
 	case "e":
 		m.atual = telaExpressoes
@@ -144,10 +163,19 @@ func (m modelo) teclaNoMenu(tecla string) (modelo, tea.Cmd) {
 
 func (m modelo) teclaNaTela(tecla string) (modelo, tea.Cmd) {
 	if tecla == "esc" || tecla == "backspace" || tecla == "q" {
-		m.atual = telaMenu
+		if m.atual == telaDetalhes {
+			m.apagando, m.aviso = false, ""
+			m.atual = telaRequisicoes
+		} else {
+			m.atual = telaMenu
+		}
 		return m, nil
 	}
 	switch m.atual {
+	case telaRequisicoes:
+		m = m.teclaNaLista(tecla)
+	case telaDetalhes:
+		m = m.teclaNosDetalhes(tecla)
 	case telaConfig:
 		m = m.teclaNaConfig(tecla)
 	case telaExpressoes:
@@ -176,6 +204,8 @@ func (m modelo) reacao() (personagem.Humor, string) {
 		return personagem.Dormindo, personagem.Dormindo.Fala()
 	case m.atual == telaConfig:
 		return m.reacaoNaConfig()
+	case m.atual == telaRequisicoes || m.atual == telaFormulario || m.atual == telaDetalhes:
+		return m.reacaoNasRequisicoes()
 	default: // nas outras telas, o cursor continua no item que foi aberto
 		it := itens[m.cursor]
 		return it.humor, it.fala

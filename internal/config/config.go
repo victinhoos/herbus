@@ -11,25 +11,28 @@ import (
 	"path/filepath"
 )
 
+const nomeDoArquivo = "config.json"
+
 // Config são as escolhas do usuário. O valor zero é o padrão do programa.
 type Config struct {
 	Tema        string `json:"tema"`
 	FonteGrande bool   `json:"fonte_grande"`
 }
 
-// caminho fica na pasta de configurações do sistema, que no Linux é ~/.config.
-func caminho() (string, error) {
+// Caminho diz onde fica um arquivo do Herbus, na pasta de configurações do sistema.
+// No Linux, ela é ~/.config/herbus.
+func Caminho(nome string) (string, error) {
 	pasta, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(pasta, "herbus", "config.json"), nil
+	return filepath.Join(pasta, "herbus", nome), nil
 }
 
 // Carregar lê as escolhas salvas. Na primeira vez ainda não existe arquivo: isso
 // não é um erro, e o resultado é o padrão.
 func Carregar() (Config, error) {
-	arquivo, err := caminho()
+	arquivo, err := Caminho(nomeDoArquivo)
 	if err != nil {
 		return Config{}, err
 	}
@@ -49,7 +52,7 @@ func Carregar() (Config, error) {
 
 // Salvar grava as escolhas, criando a pasta se for preciso.
 func Salvar(c Config) error {
-	arquivo, err := caminho()
+	arquivo, err := Caminho(nomeDoArquivo)
 	if err != nil {
 		return err
 	}

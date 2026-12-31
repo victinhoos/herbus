@@ -12,6 +12,7 @@ import (
 	"herbus/internal/config"
 	"herbus/internal/letreiro"
 	"herbus/internal/personagem"
+	"herbus/internal/requisicao"
 )
 
 // todasAsTelas passa por tudo que o painel pode mostrar.
@@ -29,6 +30,16 @@ func todasAsTelas(base modelo) []modelo {
 	for i := range temas {
 		m := base
 		m.atual, m.opcao, m.cfg.Tema = telaConfig, i%totalOpcoes, temas[i].nome
+		telas = append(telas, m)
+	}
+	for _, atual := range []tela{telaRequisicoes, telaFormulario, telaDetalhes} {
+		m := base
+		m.atual, m.escolhida = atual, 4
+		for i := range 9 {
+			longo := strings.Repeat("muito longo ", 20)
+			m.lista = append(m.lista, requisicao.Requisicao{Nome: longo, Metodo: "DELETE", URL: "http://a/" + longo})
+			m.campos[i%totalCampos] = novoCampo(longo)
+		}
 		telas = append(telas, m)
 	}
 	for h, i := personagem.Neutra, 0; i < 7; h, i = h.Proximo(), i+1 {
