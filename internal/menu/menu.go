@@ -5,7 +5,7 @@
 //   - Update: recebe um evento (tecla, resize) e devolve o novo estado
 //   - View:   transforma o estado em texto (fica em view.go)
 //
-// A tela Config fica em config.go, e as cores em tema.go.
+// A tela Config fica em config.go, as cores em tema.go e o nome HERBUS em logo.go.
 package menu
 
 import (

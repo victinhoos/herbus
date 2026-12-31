@@ -27,10 +27,18 @@ func (m modelo) View() string {
 	saida := m.painel(t, fala)
 
 	livre := m.largura - lipgloss.Width(saida) - espacoEntre
+	nome := logoAoLado(livre)
+	if nome == nil && lipgloss.Height(saida)+len(logoPequeno)+1 <= m.altura {
+		// Sem espaço ao lado, o logo vai para cima do painel.
+		emCima := strings.Join(t.pintarLogo(logoPequeno), "\n")
+		saida = lipgloss.JoinVertical(lipgloss.Center, emCima, "", saida)
+	}
+
 	arte := personagem.Desenhar(humor, m.piscando(), m.segundos(), livre, m.altura)
 	if arte != "" {
-		arte = lipgloss.NewStyle().Foreground(t.destaque).MarginLeft(espacoEntre).Render(arte)
-		saida = lipgloss.JoinHorizontal(lipgloss.Center, saida, arte)
+		arte = lipgloss.Place(livre, m.altura, lipgloss.Left, lipgloss.Center, arte)
+		espaco := strings.Repeat(" ", espacoEntre)
+		saida = lipgloss.JoinHorizontal(lipgloss.Center, saida, espaco, t.pintarArte(arte, nome))
 	}
 	return t.pintar(saida, m.largura, m.altura)
 }
@@ -65,7 +73,7 @@ func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	case telaExpressoes:
 		return m.escrever(m.galeria.String()), "Quando: " + m.galeria.Situacao(), "←/→ trocar · esc voltar"
 	default:
-		titulo = lipgloss.JoinHorizontal(lipgloss.Bottom, m.escrever("Herbus"), " · Teste de Carga")
+		titulo = lipgloss.JoinHorizontal(lipgloss.Bottom, m.escrever("Painel"), " de Controle")
 		return titulo, m.listaDeItens(t), "↑/↓ navegar · enter escolher\ne expressões"
 	}
 }
