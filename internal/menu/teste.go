@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"herbus/internal/carga"
@@ -254,21 +255,25 @@ func (m modelo) acompanharTeste() modelo {
 }
 
 // teclaNoTeste para o teste e, depois que ele acaba, volta para os detalhes.
-func (m modelo) teclaNoTeste(tecla string) modelo {
+func (m modelo) teclaNoTeste(tecla string) (modelo, tea.Cmd) {
 	acabou := m.resumo.Acabou
 	switch tecla {
 	case "esc", "q":
 		if !acabou {
 			m.teste.Parar()
-			return m
+			return m, nil
 		}
 		m.atual = telaDetalhes
+	case "g":
+		if acabou {
+			return m.abrirUltimoTeste()
+		}
 	case "enter":
 		if acabou {
 			m.atual = telaDetalhes
 		}
 	}
-	return m
+	return m, nil
 }
 
 func (m modelo) verDetalhes(t tema) string {
@@ -354,6 +359,10 @@ func (m modelo) verTeste(t tema) string {
 	tempos := "Esperando a primeira resposta."
 	if r.Respondidas() > 0 {
 		tempos = "média " + emTempo(r.Media) + " · máx. " + emTempo(r.Maxima)
+		if r.Acabou {
+			p := "p95 " + emTempo(r.P95) + " · p99 " + emTempo(r.P99)
+			tempos = m.ajuda("média "+emTempo(r.Media)+" · "+p, p)
+		}
 	} else if r.Acabou {
 		tempos = "Nenhuma resposta."
 	}

@@ -26,6 +26,7 @@ type Teste struct {
 	resumo  Resumo
 	soma    time.Duration
 	medidor medidor
+	tempos  []time.Duration // das que tiveram resposta, para os percentis
 }
 
 // Resumo é a contagem do teste até agora.
@@ -37,6 +38,7 @@ type Resumo struct {
 	Interrompidas int         // canceladas porque o usuário parou
 
 	Media, Maxima time.Duration // só das que tiveram resposta
+	P95, P99      time.Duration // só no fim
 	MediaInicial  time.Duration // das primeiras rodadas
 	Recente       Janela
 	PorSegundo    int           // o que foi pedido, somando todas as requisições
@@ -230,8 +232,10 @@ func (t *Teste) anotar(resultados <-chan Resultado) {
 	if err := t.csv.f.Close(); erro == nil {
 		erro = err
 	}
+	slices.Sort(t.tempos) // só esta goroutine mexe neles
 	t.trava.Lock()
 	defer t.trava.Unlock()
+	t.resumo.P95, t.resumo.P99 = percentil(t.tempos, 95), percentil(t.tempos, 99)
 	t.resumo.Decorrido, t.resumo.Erro, t.resumo.Acabou = time.Since(t.inicio), erro, true
 }
 
@@ -253,6 +257,7 @@ func (t *Teste) contar(r Resultado) {
 	}
 	s.SemRespostaJa = 0
 	t.soma += r.Duracao
+	t.tempos = append(t.tempos, r.Duracao)
 	s.Media = t.soma / time.Duration(s.Respondidas())
 	s.Maxima = max(s.Maxima, r.Duracao)
 }

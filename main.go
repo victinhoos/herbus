@@ -47,6 +47,8 @@ func main() {
 		IniciarTeste: func(p carga.Plano) (menu.Teste, error) {
 			return carga.Iniciar(p, pastaDosResultados)
 		},
+		ListarTestes: func() ([]carga.Registro, error) { return carga.ListarTestes(pastaDosResultados) },
+		LerTeste:     carga.LerTeste,
 	})
 	if err != nil {
 		sair(err)

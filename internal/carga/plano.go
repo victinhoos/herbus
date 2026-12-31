@@ -5,6 +5,8 @@
 //   - teste.go: o disparo e a contagem
 //   - chamada.go: uma requisição HTTP
 //   - csv.go: o arquivo
+//   - saude.go: como a API está aguentando
+//   - historico.go: a leitura dos testes salvos
 package carga
 
 import (

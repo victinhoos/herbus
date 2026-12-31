@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"herbus/internal/carga"
 	"herbus/internal/personagem"
 )
 
@@ -20,6 +21,9 @@ var (
 
 // enviar simula uma sequência de eventos, sem precisar de terminal.
 func enviar(m modelo, msgs ...tea.Msg) (modelo, tea.Cmd) {
+	if m.listarTestes == nil {
+		m.listarTestes = func() ([]carga.Registro, error) { return nil, nil }
+	}
 	var cmd tea.Cmd
 	for _, msg := range msgs {
 		var novo tea.Model

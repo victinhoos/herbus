@@ -14,6 +14,8 @@ const (
 	larguraNormal, alturaNormal = 34, 11
 	larguraGrande, alturaGrande = 40, 16
 
+	alturaComGrafico = 20
+
 	alturaMinimaGrande = 13 // o que a lista de itens ocupa com a fonte grande
 
 	larguraRequisicoes = 60 // os cartões e as URLs precisam de espaço
@@ -55,9 +57,12 @@ func (m modelo) painel(t tema, fala string) string {
 	if m.fonteGrande() {
 		altura = alturaGrande
 	}
+	if m.atual == telaAnalise {
+		altura = alturaComGrafico
+	}
 	altura = min(altura, m.altura-borda) // encolhe em janelas baixas
 
-	titulo, corpo, ajuda := m.conteudo(t)
+	titulo, corpo, ajuda := m.conteudo(t, altura)
 	fala = lipgloss.NewStyle().Italic(true).Render("“" + fala + "”")
 	return lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -70,7 +75,7 @@ func (m modelo) painel(t tema, fala string) string {
 
 func (m modelo) larguraDoPainel() int {
 	switch m.atual {
-	case telaRequisicoes, telaFormulario, telaDetalhes, telaImportar, telaTags, telaTeste:
+	case telaRequisicoes, telaFormulario, telaDetalhes, telaImportar, telaTags, telaTeste, telaHistorico, telaAnalise:
 		// Só alarga se ainda sobrar lugar para a personagem.
 		if m.largura >= larguraRequisicoes+borda+espacoEntre+colunasDoRosto {
 			return larguraRequisicoes
@@ -85,7 +90,7 @@ func (m modelo) larguraDoPainel() int {
 func (m modelo) larguraDoTexto() int { return m.larguraDoPainel() - 2*margem }
 
 // conteudo devolve o que a tela atual mostra no painel.
-func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
+func (m modelo) conteudo(t tema, altura int) (titulo, corpo, ajuda string) {
 	switch m.atual {
 	case telaRequisicoes:
 		return m.escrever("Requisições"), m.verLista(t), m.ajuda("setas mover · enter abrir · alt+enter marcar várias\ni importar arquivo · t tags · esc voltar",
@@ -108,11 +113,21 @@ func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	case telaTeste:
 		ajuda = "esc parar"
 		if m.resumo.Acabou {
-			ajuda = "enter voltar"
+			ajuda = "enter voltar · g gráficos"
 		}
 		return m.escrever(m.tituloDoTeste()), m.verTeste(t), ajuda
 	case telaHistorico:
-		return m.escrever("Histórico"), "Os testes ficam em arquivos\n.csv, na pasta resultados.", "esc voltar"
+		if len(m.registros) == 0 {
+			return m.escrever("Histórico"), m.verHistorico(t), "esc voltar"
+		}
+		return m.escrever("Histórico"), m.verHistorico(t), "↑/↓ escolher · enter abrir\nesc voltar"
+	case telaAnalise:
+		titulo = m.escreverNome(m.registros[m.registro].Nome, cortar)
+		ajuda = "←/→ gráfico · esc voltar"
+		if m.voltarDaqui == telaHistorico {
+			ajuda = m.ajuda("←/→ gráfico · ↑/↓ outro teste · esc voltar", "←/→ gráfico · ↑/↓ teste · esc")
+		}
+		return titulo, m.verAnalise(t, alturaDaAnalise(altura, titulo, ajuda)), ajuda
 	case telaConfig:
 		return m.escrever("Config"), m.listaDeOpcoes(t), "↑/↓ opção · ←/→ trocar\nesc voltar"
 	case telaExpressoes:

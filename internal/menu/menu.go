@@ -7,7 +7,7 @@
 //
 // A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
 // e as transições em transicao.go. As telas do Play ficam em requisicoes.go,
-// importar.go, tags.go e teste.go.
+// importar.go, tags.go, juntas.go e teste.go. O Histórico fica em historico.go e grafico.go.
 package menu
 
 import (
@@ -41,7 +41,8 @@ const (
 	telaImportar         // requisições prontas ou valores para as tags
 	telaTags             // lista das tags
 	telaTeste            // andamento e resultado
-	telaHistorico
+	telaHistorico        // testes salvos
+	telaAnalise          // os números e os gráficos de um deles
 	telaConfig
 	telaExpressoes // galeria para ver todas as expressões
 	telaSair       // não é desenhada: escolher este item encerra o programa
@@ -81,6 +82,7 @@ type modelo struct {
 	listaDeTags
 	transicoes
 	momento
+	historico
 }
 
 // quadroMsg avisa que é hora de avançar a animação.
@@ -98,6 +100,8 @@ type Dados struct {
 	Requisicoes       []requisicao.Requisicao
 	SalvarRequisicoes func([]requisicao.Requisicao) error
 	IniciarTeste      func(carga.Plano) (Teste, error)
+	ListarTestes      func() ([]carga.Registro, error)
+	LerTeste          func(arquivo string) (carga.Analise, error)
 	EhExemplo         func(requisicao.Requisicao) bool // a que vem pronta não recebe arquivos
 	LerDados          func(arquivo string) (requisicao.Dados, error)
 	LerRequisicoes    func(arquivo string) ([]requisicao.Requisicao, error) // nil se for de dados
@@ -112,6 +116,7 @@ func Executar(d Dados) error {
 	inicial.iniciar, inicial.valores = d.IniciarTeste, valoresIniciais
 	inicial.ehExemplo, inicial.lerLista = d.EhExemplo, d.LerRequisicoes
 	inicial.lerDados, inicial.listarPasta, inicial.pastaInicial = d.LerDados, d.ListarPasta, d.PastaInicial
+	inicial.listarTestes, inicial.lerTeste = d.ListarTestes, d.LerTeste
 	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
 	if err != nil {
 		return fmt.Errorf("abrir o menu: %w", err)
@@ -140,6 +145,8 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.largura, m.altura = msg.Width, msg.Height
+	case analiseMsg:
+		return m.receberAnalise(msg), nil
 	case quadroMsg:
 		m.quadro++
 		if m.atual == telaTeste {
@@ -167,7 +174,10 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 			return m.teclaNosDetalhes(tecla), nil
 		}
 		if m.atual == telaTeste {
-			return m.teclaNoTeste(tecla), nil
+			return m.teclaNoTeste(tecla)
+		}
+		if m.atual == telaAnalise {
+			return m.teclaNaAnalise(tecla)
 		}
 		if m.atual == telaMenu {
 			return m.teclaNoMenu(tecla)
@@ -192,6 +202,9 @@ func (m modelo) teclaNoMenu(tecla string) (modelo, tea.Cmd) {
 		if destino == telaRequisicoes {
 			return m.abrirRequisicoes(), nil
 		}
+		if destino == telaHistorico {
+			return m.abrirHistorico(), nil
+		}
 		m.atual = destino
 	case "e":
 		m.atual = telaExpressoes
@@ -209,6 +222,8 @@ func (m modelo) teclaNaTela(tecla string) (modelo, tea.Cmd) {
 	switch m.atual {
 	case telaRequisicoes:
 		m = m.teclaNaLista(tecla)
+	case telaHistorico:
+		return m.teclaNoHistorico(tecla)
 	case telaConfig:
 		m = m.teclaNaConfig(tecla)
 	case telaExpressoes:
@@ -240,6 +255,8 @@ func (m modelo) reacao() (personagem.Humor, string) {
 		return personagem.Dormindo, personagem.Dormindo.Fala()
 	case m.semTeclasPor(quadrosTedio):
 		return personagem.Preocupada, "Ainda está aí?"
+	case m.atual == telaHistorico || m.atual == telaAnalise:
+		return m.reacaoNoHistorico()
 	case m.atual == telaConfig:
 		return m.reacaoNaConfig()
 	case m.atual == telaRequisicoes || m.atual == telaFormulario || m.atual == telaDetalhes,

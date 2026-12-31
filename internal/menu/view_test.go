@@ -65,6 +65,26 @@ func todasAsTelas(base modelo) []modelo {
 			telas = append(telas, m)
 		}
 	}
+	// O Histórico: a lista e os gráficos, com pouco e com muito.
+	registros := []carga.Registro{}
+	for range 9 {
+		registros = append(registros, carga.Registro{Nome: strings.Repeat("muito longo ", 9)})
+	}
+	grande := carga.Analise{Concluidas: 1_000_000, Erros: 666_666, PorCodigo: map[int]int{0: 333_333, 200: 333_333, 404: 333_333}, Duracao: 24 * time.Hour,
+		Media: 9999 * time.Millisecond, P50: 9999 * time.Millisecond, P95: 9999 * time.Millisecond, P99: 9999 * time.Millisecond, Maxima: 9999 * time.Millisecond}
+	for i := range 5000 {
+		grande.Segundos = append(grande.Segundos, carga.Segundo{P50: time.Duration(i), P95: 9999 * time.Millisecond, Respostas: i * 100, Falhas: i})
+		grande.Faixas = append(grande.Faixas, i)
+	}
+	for _, a := range []*carga.Analise{nil, {}, &grande, {Concluidas: 1, Segundos: []carga.Segundo{{P50: 1, P95: 1, Respostas: 1}}, Faixas: []int{1}}} {
+		for g := range totalDeGraficos {
+			m := base
+			m.atual, m.registros, m.registro, m.analise, m.qualGrafico, m.voltarDaqui = telaAnalise, registros, 4, a, g, telaHistorico
+			telas = append(telas, m)
+			m.atual = telaHistorico
+			telas = append(telas, m)
+		}
+	}
 	for h, i := personagem.Neutra, 0; i < 8; h, i = h.Proximo(), i+1 {
 		m := base
 		m.atual, m.galeria = telaExpressoes, h
