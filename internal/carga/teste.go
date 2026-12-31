@@ -1,0 +1,204 @@
+package carga
+
+import (
+	"context"
+	"maps"
+	"sync"
+	"time"
+)
+
+const (
+	simultaneas = 200                    // requisições esperando resposta ao mesmo tempo
+	folga       = 100 * time.Millisecond // atraso que ainda é recuperado
+)
+
+// Teste é um teste em andamento. Os métodos podem ser chamados de qualquer goroutine.
+type Teste struct {
+	plano  Plano
+	csv    *arquivo
+	parar  context.CancelFunc
+	fim    chan struct{}
+	inicio time.Time
+
+	trava  sync.Mutex // protege o resumo
+	resumo Resumo
+	soma   time.Duration
+}
+
+// Resumo é a contagem do teste até agora.
+type Resumo struct {
+	Total         int
+	Concluidas    int         // com resposta ou com falha
+	PorCodigo     map[int]int // o código 0 conta as que ficaram sem resposta
+	SemRespostaJa int         // quantas falharam em seguida, até a mais recente
+	Interrompidas int         // canceladas porque o usuário parou
+
+	Media, Maxima time.Duration // só das que tiveram resposta
+	Decorrido     time.Duration
+	Arquivo       string
+	Parado        bool  // pelo usuário
+	Acabou        bool  // o CSV está completo
+	Erro          error // ao gravar o CSV
+}
+
+// Respondidas são as que receberam algum código, mesmo que de erro.
+func (r Resumo) Respondidas() int { return r.Concluidas - r.PorCodigo[0] }
+
+// Erros são as que ficaram sem resposta ou receberam um código 4xx ou 5xx.
+func (r Resumo) Erros() int {
+	erros := r.PorCodigo[0]
+	for codigo, n := range r.PorCodigo {
+		if codigo >= 400 {
+			erros += n
+		}
+	}
+	return erros
+}
+
+// Iniciar cria o CSV na pasta e começa a disparar, sem esperar o fim.
+func Iniciar(p Plano, pasta string) (*Teste, error) {
+	if err := p.Validar(); err != nil {
+		return nil, err
+	}
+	agora := time.Now()
+	csv, err := criarArquivo(pasta, p.Requisicao, agora)
+	if err != nil {
+		return nil, err
+	}
+	ctx, parar := context.WithCancel(context.Background())
+	t := &Teste{plano: p, csv: csv, parar: parar, inicio: agora, fim: make(chan struct{})}
+	t.resumo = Resumo{Total: p.Total, PorCodigo: map[int]int{}, Arquivo: csv.nome}
+
+	resultados := make(chan Resultado, simultaneas)
+	go t.disparar(ctx, resultados)
+	go t.anotar(resultados)
+	return t, nil
+}
+
+// Parar cancela o que falta. O CSV fica com o que já foi feito.
+func (t *Teste) Parar() {
+	t.trava.Lock()
+	if !t.resumo.Acabou {
+		t.resumo.Parado = true
+	}
+	t.trava.Unlock()
+	t.parar()
+}
+
+// Esperar só retorna quando o CSV está completo.
+func (t *Teste) Esperar() { <-t.fim }
+
+// Resumo devolve uma cópia da contagem.
+func (t *Teste) Resumo() Resumo {
+	t.trava.Lock()
+	defer t.trava.Unlock()
+	r := t.resumo
+	r.PorCodigo = maps.Clone(r.PorCodigo)
+	if !r.Acabou {
+		r.Decorrido = time.Since(t.inicio)
+	}
+	return r
+}
+
+// disparar envia uma requisição a cada intervalo, sem esperar a resposta da anterior:
+// se esperasse, uma API lenta diminuiria a própria carga.
+func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
+	var emVoo sync.WaitGroup
+	defer func() {
+		emVoo.Wait()
+		close(resultados)
+	}()
+	envio, cancelar := context.WithDeadline(ctx, t.inicio.Add(t.plano.Duracao+folga))
+	defer cancelar()
+
+	cliente := novoCliente()
+	defer cliente.CloseIdleConnections()
+	vagas := make(chan struct{}, simultaneas)
+	intervalo := t.plano.Duracao / time.Duration(t.plano.Total)
+	proximo := t.inicio
+	for i := 1; i <= t.plano.Total; i++ {
+		// Um atraso grande não é compensado, porque viraria uma rajada acima do limite.
+		if limite := time.Now().Add(-folga); proximo.Before(limite) {
+			proximo = limite
+		}
+		if !dormir(envio, time.Until(proximo)) {
+			return
+		}
+		select {
+		case vagas <- struct{}{}:
+		case <-envio.Done():
+			return
+		}
+		emVoo.Add(1)
+		go func() {
+			defer emVoo.Done()
+			r := chamar(ctx, cliente, t.plano.Requisicao, i)
+			<-vagas
+			resultados <- r
+		}()
+		proximo = proximo.Add(intervalo)
+	}
+}
+
+// dormir devolve false se o contexto acabar antes.
+func dormir(ctx context.Context, d time.Duration) bool {
+	if d <= 0 {
+		return ctx.Err() == nil
+	}
+	relogio := time.NewTimer(d)
+	defer relogio.Stop()
+	select {
+	case <-relogio.C:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// anotar é a única goroutine que escreve no CSV.
+func (t *Teste) anotar(resultados <-chan Resultado) {
+	defer close(t.fim)
+	defer t.parar()
+	var erro error
+	for r := range resultados {
+		if erro == nil {
+			erro = t.csv.escrever(r)
+			if erro == nil && len(resultados) == 0 { // só grava quando a fila esvazia
+				erro = t.csv.gravar()
+			}
+			if erro != nil {
+				t.parar() // sem onde anotar, não adianta continuar
+			}
+		}
+		t.contar(r)
+	}
+	if err := t.csv.gravar(); erro == nil {
+		erro = err
+	}
+	if err := t.csv.f.Close(); erro == nil {
+		erro = err
+	}
+	t.trava.Lock()
+	defer t.trava.Unlock()
+	t.resumo.Decorrido, t.resumo.Erro, t.resumo.Acabou = time.Since(t.inicio), erro, true
+}
+
+func (t *Teste) contar(r Resultado) {
+	t.trava.Lock()
+	defer t.trava.Unlock()
+	s := &t.resumo
+	if r.Falha == interrompida {
+		s.Interrompidas++
+		return
+	}
+	s.Concluidas++
+	s.PorCodigo[r.Codigo]++
+	if r.Codigo == 0 {
+		s.SemRespostaJa++
+		return
+	}
+	s.SemRespostaJa = 0
+	t.soma += r.Duracao
+	s.Media = t.soma / time.Duration(s.Respondidas())
+	s.Maxima = max(s.Maxima, r.Duracao)
+}

@@ -4,10 +4,14 @@ import (
 	"fmt"
 	"os"
 
+	"herbus/internal/carga"
 	"herbus/internal/config"
 	"herbus/internal/menu"
 	"herbus/internal/requisicao"
 )
+
+// pastaDosResultados fica dentro da pasta em que o programa foi aberto.
+const pastaDosResultados = "resultados"
 
 func main() {
 	cfg, err := config.Carregar()
@@ -25,6 +29,9 @@ func main() {
 		SalvarConfig:      config.Salvar,
 		Requisicoes:       lista,
 		SalvarRequisicoes: requisicao.Salvar,
+		IniciarTeste: func(p carga.Plano) (menu.Teste, error) {
+			return carga.Iniciar(p, pastaDosResultados)
+		},
 	})
 	if err != nil {
 		sair(err)

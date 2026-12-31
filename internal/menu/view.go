@@ -70,7 +70,7 @@ func (m modelo) painel(t tema, fala string) string {
 
 func (m modelo) larguraDoPainel() int {
 	switch m.atual {
-	case telaRequisicoes, telaFormulario, telaDetalhes:
+	case telaRequisicoes, telaFormulario, telaDetalhes, telaTeste:
 		// Só alarga se ainda sobrar lugar para a personagem.
 		if m.largura >= larguraRequisicoes+borda+espacoEntre+colunasDoRosto {
 			return larguraRequisicoes
@@ -92,9 +92,16 @@ func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	case telaFormulario:
 		return m.tituloDoFormulario(), m.verFormulario(t), "↑/↓ campo · ←/→ mover\nctrl+s salvar · esc cancelar"
 	case telaDetalhes:
-		return m.escrever("Requisição"), m.verDetalhes(t), "e editar · x apagar\nesc voltar"
+		nome := m.escreverNome(m.lista[m.escolhida].Nome, cortar)
+		return nome, m.verDetalhes(t), "↑/↓ mover · ←/→ mudar · esc\ne editar · x apagar"
+	case telaTeste:
+		ajuda = "esc parar"
+		if m.resumo.Acabou {
+			ajuda = "enter voltar"
+		}
+		return m.escrever(m.tituloDoTeste()), m.verTeste(t), ajuda
 	case telaHistorico:
-		return m.escrever("Histórico"), "Nenhum teste executado ainda.", "esc voltar"
+		return m.escrever("Histórico"), "Os testes ficam em arquivos\n.csv, na pasta resultados.", "esc voltar"
 	case telaConfig:
 		return m.escrever("Config"), m.listaDeOpcoes(t), "↑/↓ opção · ←/→ trocar\nesc voltar"
 	case telaExpressoes:

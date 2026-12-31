@@ -6,7 +6,8 @@
 //   - View:   transforma o estado em texto (fica em view.go)
 //
 // A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
-// e as transições em transicao.go. As telas do Play ficam em requisicoes.go.
+// e as transições em transicao.go. As telas do Play ficam em requisicoes.go
+// e teste.go.
 package menu
 
 import (
@@ -15,6 +16,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"herbus/internal/carga"
 	"herbus/internal/config"
 	"herbus/internal/personagem"
 	"herbus/internal/requisicao"
@@ -35,7 +37,8 @@ const (
 	telaMenu        tela = iota
 	telaRequisicoes      // lista das requisições salvas
 	telaFormulario       // criar ou editar uma
-	telaDetalhes         // a escolhida
+	telaDetalhes         // a escolhida, com o tamanho e o tempo do teste
+	telaTeste            // andamento e resultado
 	telaHistorico
 	telaConfig
 	telaExpressoes // galeria para ver todas as expressões
@@ -71,6 +74,7 @@ type modelo struct {
 	quadro      int              // quadro atual da animação
 	ultimaTecla int              // quadro em que a última tecla foi apertada
 	requisicoes
+	ensaio
 	transicoes
 }
 
@@ -88,16 +92,19 @@ type Dados struct {
 	SalvarConfig      func(config.Config) error
 	Requisicoes       []requisicao.Requisicao
 	SalvarRequisicoes func([]requisicao.Requisicao) error
+	IniciarTeste      func(carga.Plano) (Teste, error)
 }
 
 // Executar abre o menu e só retorna quando o usuário sai.
 func Executar(d Dados) error {
 	inicial := modelo{cfg: d.Config, salvar: d.SalvarConfig}
 	inicial.lista, inicial.salvarLista = d.Requisicoes, d.SalvarRequisicoes
+	inicial.iniciar, inicial.valores = d.IniciarTeste, valoresIniciais
 	final, err := tea.NewProgram(inicial, tea.WithAltScreen()).Run()
 	if err != nil {
 		return fmt.Errorf("abrir o menu: %w", err)
 	}
+	final.(modelo).encerrar()
 	if err := final.(modelo).erroAoSalvar; err != nil {
 		return fmt.Errorf("salvar a configuração: %w", err)
 	}
@@ -120,6 +127,9 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 		m.largura, m.altura = msg.Width, msg.Height
 	case quadroMsg:
 		m.quadro++
+		if m.atual == telaTeste {
+			m.resumo = m.teste.Resumo()
+		}
 		return m, proximoQuadro()
 	case tea.KeyMsg:
 		m.ultimaTecla = m.quadro
@@ -128,6 +138,12 @@ func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 		}
 		if m.atual == telaFormulario {
 			return m.teclaNoFormulario(msg), nil
+		}
+		if m.atual == telaDetalhes {
+			return m.teclaNosDetalhes(msg.String()), nil
+		}
+		if m.atual == telaTeste {
+			return m.teclaNoTeste(msg.String()), nil
 		}
 		if m.atual == telaMenu {
 			return m.teclaNoMenu(msg.String())
@@ -163,19 +179,12 @@ func (m modelo) teclaNoMenu(tecla string) (modelo, tea.Cmd) {
 
 func (m modelo) teclaNaTela(tecla string) (modelo, tea.Cmd) {
 	if tecla == "esc" || tecla == "backspace" || tecla == "q" {
-		if m.atual == telaDetalhes {
-			m.apagando, m.aviso = false, ""
-			m.atual = telaRequisicoes
-		} else {
-			m.atual = telaMenu
-		}
+		m.atual = telaMenu
 		return m, nil
 	}
 	switch m.atual {
 	case telaRequisicoes:
 		m = m.teclaNaLista(tecla)
-	case telaDetalhes:
-		m = m.teclaNosDetalhes(tecla)
 	case telaConfig:
 		m = m.teclaNaConfig(tecla)
 	case telaExpressoes:
@@ -195,11 +204,12 @@ func (m modelo) teclaNaGaleria(tecla string) modelo {
 }
 
 // reacao decide a expressão e a fala da personagem para o estado atual.
-// Quando o motor de carga existir, o resultado do teste entra aqui.
 func (m modelo) reacao() (personagem.Humor, string) {
 	switch {
 	case m.atual == telaExpressoes:
 		return m.galeria, m.galeria.Fala()
+	case m.atual == telaTeste: // antes do sono, porque um teste longo não pede teclas
+		return m.reacaoNoTeste()
 	case m.quadro-m.ultimaTecla >= quadrosSono:
 		return personagem.Dormindo, personagem.Dormindo.Fala()
 	case m.atual == telaConfig:

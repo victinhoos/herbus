@@ -1,0 +1,120 @@
+package carga
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"syscall"
+	"time"
+
+	"herbus/internal/requisicao"
+)
+
+const esperaMaxima = 10 * time.Second // por uma resposta
+
+const interrompida = "interrompida" // o usuário parou o teste antes da resposta
+
+// Resultado é o que aconteceu com uma requisição.
+type Resultado struct {
+	Numero  int // ordem de envio, a partir de 1
+	Inicio  time.Time
+	Duracao time.Duration
+	Codigo  int    // 0 se não houve resposta completa
+	Falha   string // por que não houve
+}
+
+// Descricao é o resultado em palavras, como "Not Found" para o código 404.
+func (r Resultado) Descricao() string {
+	if r.Falha != "" {
+		return r.Falha
+	}
+	if texto := http.StatusText(r.Codigo); texto != "" {
+		return texto
+	}
+	return "código desconhecido"
+}
+
+func novoCliente() *http.Client {
+	transporte := http.DefaultTransport.(*http.Transport).Clone()
+	// Reaproveita as conexões: abrir uma por requisição mediria a rede, e não a API.
+	transporte.MaxIdleConns, transporte.MaxIdleConnsPerHost = simultaneas, simultaneas
+	return &http.Client{
+		Transport: transporte,
+		Timeout:   esperaMaxima,
+		// Não segue redirecionamentos: o 301 é o resultado, e assim o teste nunca vai
+		// parar em um endereço que o usuário não escolheu.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// montar prepara a requisição HTTP. O corpo vai compacto, sem os recuos do arquivo.
+func montar(ctx context.Context, r requisicao.Requisicao) (*http.Request, error) {
+	var corpo bytes.Buffer
+	if len(r.Corpo) > 0 {
+		if err := json.Compact(&corpo, r.Corpo); err != nil {
+			return nil, err
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, r.Metodo, r.URL, bytes.NewReader(corpo.Bytes()))
+	if err != nil {
+		return nil, err
+	}
+	if corpo.Len() > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for nome, valor := range r.Cabecalhos {
+		if strings.EqualFold(nome, "Host") {
+			req.Host = valor // o Go ignora o Host dos cabeçalhos
+			continue
+		}
+		req.Header.Set(nome, valor)
+	}
+	return req, nil
+}
+
+// chamar faz uma requisição e mede até o fim da resposta.
+func chamar(ctx context.Context, cliente *http.Client, r requisicao.Requisicao, numero int) Resultado {
+	res := Resultado{Numero: numero, Inicio: time.Now()}
+	req, err := montar(ctx, r)
+	if err == nil {
+		var resposta *http.Response
+		if resposta, err = cliente.Do(req); err == nil {
+			_, err = io.Copy(io.Discard, resposta.Body)
+			resposta.Body.Close()
+			res.Codigo = resposta.StatusCode
+		}
+	}
+	res.Duracao = time.Since(res.Inicio)
+	if err != nil {
+		res.Codigo, res.Falha = 0, explicar(ctx, err)
+	}
+	return res
+}
+
+func explicar(ctx context.Context, err error) string {
+	var dns *net.DNSError
+	var rede net.Error
+	switch {
+	case ctx.Err() != nil:
+		return interrompida
+	case errors.As(err, &rede) && rede.Timeout():
+		return "tempo esgotado"
+	case errors.As(err, &dns):
+		return "servidor não encontrado"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "conexão recusada"
+	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "conexão interrompida"
+	}
+	var daURL *url.Error
+	if errors.As(err, &daURL) {
+		err = daURL.Err // sem repetir a URL
+	}
+	return err.Error()
+}

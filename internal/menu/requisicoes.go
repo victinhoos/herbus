@@ -40,7 +40,7 @@ const (
 	totalLinhas
 )
 
-// requisicoes é o estado das três telas do Play: lista, formulário e detalhes.
+// requisicoes é o estado das telas do Play: lista e formulário.
 type requisicoes struct {
 	lista       []requisicao.Requisicao
 	salvarLista func([]requisicao.Requisicao) error
@@ -82,7 +82,7 @@ func (m modelo) teclaNaLista(tecla string) modelo {
 	case "enter":
 		switch m.linha {
 		case linhaCartoes:
-			m.atual = telaDetalhes
+			return m.abrirDetalhes()
 		case linhaCriar:
 			return m.abrirFormulario(requisicao.Requisicao{Metodo: requisicao.Metodos[0]})
 		case linhaSair:
@@ -97,25 +97,6 @@ func (m modelo) mudarLinha(passo int) modelo {
 	m.linha = (m.linha + passo + totalLinhas) % totalLinhas
 	if m.linha == linhaCartoes && len(m.lista) == 0 {
 		return m.mudarLinha(passo)
-	}
-	return m
-}
-
-func (m modelo) teclaNosDetalhes(tecla string) modelo {
-	confirmado := m.apagando
-	m.apagando, m.aviso = false, ""
-	switch tecla {
-	case "e", "enter":
-		if !confirmado {
-			return m.abrirFormulario(m.lista[m.escolhida])
-		}
-	case "x":
-		if !confirmado {
-			m.apagando = true
-			return m
-		}
-		i := m.escolhida
-		return m.guardar(slices.Delete(slices.Clone(m.lista), i, i+1), max(0, i-1))
 	}
 	return m
 }
@@ -272,20 +253,6 @@ func (m modelo) verCartao(t tema, i, largura int) string {
 		Render(metodo + "\n" + nome)
 }
 
-func (m modelo) verDetalhes(t tema) string {
-	r := m.lista[m.escolhida]
-	corpo := "sem corpo"
-	if len(r.Corpo) > 0 {
-		corpo = "com corpo"
-	}
-	largura := m.larguraDoTexto()
-	// Os cabeçalhos aparecem só em número, porque podem ter senhas.
-	return cortar(r.Nome, largura) + "\n" +
-		t.destacar(cortar(r.Metodo+" "+r.URL, largura)) + "\n" +
-		t.apagar(fmt.Sprintf("%d cabeçalho(s), %s", len(r.Cabecalhos), corpo)) + "\n" +
-		"Falta construir o teste."
-}
-
 // tituloDoFormulario repete o nome enquanto ele é digitado.
 func (m modelo) tituloDoFormulario() string {
 	nome := strings.TrimSpace(m.campos[campoNome].texto)
@@ -295,21 +262,25 @@ func (m modelo) tituloDoFormulario() string {
 	case nome == "":
 		nome = "Editar"
 	}
+	if m.foco == campoNome {
+		return m.escreverNome(nome, cortarInicio) // quem digita olha para o fim
+	}
+	return m.escreverNome(nome, cortar)
+}
+
+// escreverNome é como escrever, mas volta para a fonte normal quando o nome é
+// comprido demais ou tem letras sem desenho.
+func (m modelo) escreverNome(nome string, cortar func(string, int) string) string {
 	largura := m.larguraDoTexto()
-	if m.fonteGrande() && letreiro.Conhece(nome) {
+	if !m.fonteGrande() {
+		return cortar(nome, largura)
+	}
+	if letreiro.Conhece(nome) {
 		if grande := m.escrever(nome); lipgloss.Width(grande) <= largura {
 			return grande
 		}
 	}
-	if m.foco == campoNome {
-		nome = cortarInicio(nome, largura) // quem digita olha para o fim
-	} else {
-		nome = cortar(nome, largura)
-	}
-	if m.fonteGrande() {
-		nome = "\n" + nome // ocupa as mesmas duas linhas, para os campos não pularem
-	}
-	return nome
+	return "\n" + cortar(nome, largura) // ocupa as mesmas duas linhas, para nada pular
 }
 
 func (m modelo) verFormulario(t tema) string {
@@ -359,10 +330,12 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 		return personagem.Preocupada, m.aviso
 	case m.apagando:
 		return personagem.Assustada, "Apagar? Aperte x de novo."
+	case m.confirmando:
+		return personagem.Assustada, "Não é local! Tem permissão?"
 	case m.atual == telaFormulario:
 		return personagem.Focada, "Como é essa chamada?"
 	case m.atual == telaDetalhes:
-		return personagem.Focada, "É essa que vamos testar?"
+		return personagem.Focada, "Quantas e por quanto tempo?"
 	case m.linha == linhaSair:
 		return personagem.Neutra, "Voltar para o menu?"
 	case len(m.lista) == 0:

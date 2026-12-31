@@ -1,0 +1,122 @@
+package menu
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"herbus/internal/carga"
+	"herbus/internal/personagem"
+)
+
+type testeFalso struct {
+	resumo carga.Resumo
+	parou  bool
+}
+
+func (t *testeFalso) Resumo() carga.Resumo { return t.resumo }
+func (t *testeFalso) Parar()               { t.parou = true }
+func (t *testeFalso) Esperar()             {}
+
+// nosDetalhes abre a única requisição e guarda em pedido o teste iniciado.
+func nosDetalhes(url string) (m modelo, falso *testeFalso, pedido *carga.Plano) {
+	falso, pedido = &testeFalso{}, &carga.Plano{}
+	m = comRequisicoes(nil, "A")
+	m.lista[0].URL = url
+	m.valores = valoresIniciais
+	m.iniciar = func(p carga.Plano) (Teste, error) { *pedido = p; return falso, nil }
+	m, _ = enviar(m, enter)
+	return m, falso, pedido
+}
+
+func TestEscolherTamanhoETempo(t *testing.T) {
+	m, _, pedido := nosDetalhes("http://localhost")
+	m, _ = enviar(m, direita, baixo, direita, baixo, letras("3"), letras("0"), baixo, direita, enter, enter)
+	if m.atual != telaTeste || pedido.Total != 200 || pedido.Duracao != time.Hour+30*time.Minute+11*time.Second {
+		t.Errorf("tela %v, pediu %d em %v (aviso %q)", m.atual, pedido.Total, pedido.Duracao, m.aviso)
+	}
+}
+
+func TestMudarNumeros(t *testing.T) {
+	apaga := tea.KeyMsg{Type: tea.KeyBackspace}
+	esquerda := tea.KeyMsg{Type: tea.KeyLeft}
+	casos := []struct {
+		nome   string
+		linha  int
+		teclas []tea.Msg
+		quer   int
+	}{
+		{"digitar troca o valor", linhaTamanho, []tea.Msg{letras("7"), letras("5")}, 75},
+		{"seta sobe ate o proximo passo", linhaTamanho, []tea.Msg{letras("7"), letras("5"), direita}, 100},
+		{"seta desce ate o passo anterior", linhaTamanho, []tea.Msg{letras("7"), letras("5"), esquerda}, 50},
+		{"apagar um algarismo", linhaTamanho, []tea.Msg{apaga}, 10},
+		{"minutos dao a volta", linhaMinutos, []tea.Msg{esquerda}, 59},
+		{"minutos nao passam de 59", linhaMinutos, []tea.Msg{letras("6"), letras("1")}, 1},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			m, _, _ := nosDetalhes("http://localhost")
+			m.noTeste = c.linha
+			if m, _ = enviar(m, c.teclas...); m.valores[c.linha] != c.quer {
+				t.Errorf("valor = %d, quer %d", m.valores[c.linha], c.quer)
+			}
+		})
+	}
+}
+
+func TestAPIDeForaPedeConfirmacao(t *testing.T) {
+	m, _, _ := nosDetalhes("http://exemplo.com")
+	m.noTeste = botaoIniciar
+	m, _ = enviar(m, enter)
+	if m.atual != telaDetalhes || !m.confirmando {
+		t.Fatal("deveria pedir confirmação antes de disparar")
+	}
+	if m, _ := enviar(m, cima, baixo, enter); m.atual != telaDetalhes {
+		t.Error("outra tecla deveria cancelar a confirmação")
+	}
+	if m, _ := enviar(m, enter); m.atual != telaTeste {
+		t.Error("o segundo enter deveria iniciar")
+	}
+}
+
+func TestReacaoAoTeste(t *testing.T) {
+	casos := []struct {
+		quer personagem.Humor
+		r    carga.Resumo
+	}{
+		{personagem.Focada, carga.Resumo{}},
+		{personagem.Focada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}}},
+		{personagem.Feliz, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Acabou: true}},
+		{personagem.Assustada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 5, 404: 4}, Acabou: true}},
+		{personagem.Preocupada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Media: 2 * time.Second}},
+		{personagem.Triste, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{0: 9}, SemRespostaJa: 9}},
+		{personagem.Morta, carga.Resumo{Concluidas: 90, PorCodigo: map[int]int{200: 85, 0: 5}, SemRespostaJa: 5}},
+	}
+	for _, c := range casos {
+		m := modelo{atual: telaTeste, quadro: quadrosSono + 1}
+		m.resumo = c.r
+		if h, _ := m.reacao(); h != c.quer {
+			t.Errorf("%+v: %v, quer %v", c.r, h, c.quer)
+		}
+	}
+}
+
+func TestPararEVoltar(t *testing.T) {
+	esc := tea.KeyMsg{Type: tea.KeyEsc}
+	m, falso, _ := nosDetalhes("http://localhost")
+	m.noTeste = botaoIniciar
+	m, _ = enviar(m, enter, esc)
+	if !falso.parou || m.atual != telaTeste {
+		t.Fatalf("esc deveria parar e continuar mostrando; parou %v, tela %v", falso.parou, m.atual)
+	}
+	falso.resumo = carga.Resumo{Total: 9, Concluidas: 4, PorCodigo: map[int]int{404: 3, 200: 1}, Acabou: true, Parado: true, Arquivo: "resultados/a.csv"}
+	m, _ = enviar(m, tea.WindowSizeMsg{Width: 150, Height: 26}, quadroMsg{})
+	if tela := m.verTeste(temas[0]); !strings.Contains(tela, "404: 3 · 200: 1") || !strings.Contains(tela, "a.csv") {
+		t.Errorf("resultado:\n%s", tela)
+	}
+	if m, _ = enviar(m, enter); m.atual != telaDetalhes {
+		t.Errorf("enter deveria voltar, tela %v", m.atual)
+	}
+}

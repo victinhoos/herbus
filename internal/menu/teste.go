@@ -1,0 +1,343 @@
+package menu
+
+import (
+	"cmp"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"herbus/internal/carga"
+	"herbus/internal/personagem"
+)
+
+// As linhas da tela de detalhes, na ordem em que aparecem. A última é o botão.
+const (
+	linhaTamanho = iota
+	linhaHoras
+	linhaMinutos
+	linhaSegundos
+	botaoIniciar
+	totalNoTeste
+)
+
+// numeros descreve os campos que são números. As setas passam pelos passos do
+// tamanho, e o tempo muda de um em um.
+var numeros = [botaoIniciar]struct {
+	nome   string
+	maximo int
+	passos []int
+}{
+	linhaTamanho: {"Tamanho", carga.MaximoDeRequisicoes, []int{1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000,
+		5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, carga.MaximoDeRequisicoes}},
+	linhaHoras:    {"Horas", 23, nil},
+	linhaMinutos:  {"Minutos", 59, nil},
+	linhaSegundos: {"Segundos", 59, nil},
+}
+
+// valoresIniciais pedem um teste pequeno: 100 requisições em 10 segundos.
+var valoresIniciais = [botaoIniciar]int{linhaTamanho: 100, linhaSegundos: 10}
+
+// Teste é um teste de carga em andamento.
+type Teste interface {
+	Resumo() carga.Resumo
+	Parar()
+	Esperar()
+}
+
+// ensaio é o que a tela de detalhes pede e o que a de andamento mostra.
+type ensaio struct {
+	iniciar func(carga.Plano) (Teste, error)
+
+	valores     [botaoIniciar]int
+	noTeste     int  // linha selecionada
+	digitando   bool // o próximo número continua o valor, em vez de começar outro
+	confirmando bool // a API é de fora, e falta o segundo enter
+
+	teste  Teste // nil antes do primeiro
+	resumo carga.Resumo
+}
+
+func (m modelo) plano() carga.Plano {
+	v := m.valores
+	return carga.Plano{
+		Requisicao: m.lista[m.escolhida],
+		Total:      v[linhaTamanho],
+		Duracao: time.Duration(v[linhaHoras])*time.Hour + time.Duration(v[linhaMinutos])*time.Minute +
+			time.Duration(v[linhaSegundos])*time.Second,
+	}
+}
+
+func (m modelo) abrirDetalhes() modelo {
+	m.atual, m.noTeste, m.digitando = telaDetalhes, linhaTamanho, false
+	return m
+}
+
+func (m modelo) teclaNosDetalhes(tecla string) modelo {
+	apagar, iniciar := m.apagando, m.confirmando
+	m.apagando, m.confirmando, m.aviso = false, false, ""
+	digitando := m.digitando
+	m.digitando = false
+
+	switch tecla {
+	case "esc", "q":
+		m.atual = telaRequisicoes
+	case "up", "k":
+		m.noTeste = (m.noTeste - 1 + totalNoTeste) % totalNoTeste
+	case "down", "j":
+		m.noTeste = (m.noTeste + 1) % totalNoTeste
+	case "left", "h":
+		m = m.mudarValor(-1)
+	case "right", "l":
+		m = m.mudarValor(1)
+	case "enter":
+		if m.noTeste != botaoIniciar {
+			m.noTeste++
+			break
+		}
+		return m.iniciarTeste(iniciar)
+	case "e":
+		return m.abrirFormulario(m.lista[m.escolhida])
+	case "x":
+		if !apagar {
+			m.apagando = true
+			break
+		}
+		i := m.escolhida
+		return m.guardar(slices.Delete(slices.Clone(m.lista), i, i+1), max(0, i-1))
+	case "backspace":
+		if m.noTeste != botaoIniciar {
+			m.valores[m.noTeste] /= 10
+			m.digitando = true
+		}
+	default:
+		if algarismo, err := strconv.Atoi(tecla); err == nil && len(tecla) == 1 && m.noTeste != botaoIniciar {
+			m = m.digitar(algarismo, digitando)
+		}
+	}
+	return m
+}
+
+func (m modelo) digitar(algarismo int, continua bool) modelo {
+	novo := algarismo
+	if continua {
+		novo += 10 * m.valores[m.noTeste]
+	}
+	if novo > numeros[m.noTeste].maximo {
+		novo = algarismo // não cabe, então começa outro
+	}
+	m.valores[m.noTeste], m.digitando = novo, true
+	return m
+}
+
+func (m modelo) mudarValor(passo int) modelo {
+	if m.noTeste == botaoIniciar {
+		return m
+	}
+	n, valor := numeros[m.noTeste], m.valores[m.noTeste]
+	if n.passos == nil { // como em um relógio, depois do 59 vem o 0
+		m.valores[m.noTeste] = (valor + passo + n.maximo + 1) % (n.maximo + 1)
+		return m
+	}
+	i, exato := slices.BinarySearch(n.passos, valor)
+	if passo > 0 && !exato {
+		i-- // o próximo passo já é o maior mais perto
+	}
+	m.valores[m.noTeste] = n.passos[max(0, min(i+passo, len(n.passos)-1))]
+	return m
+}
+
+func (m modelo) iniciarTeste(confirmado bool) modelo {
+	p := m.plano()
+	if err := p.Validar(); err != nil {
+		m.aviso = err.Error()
+		return m
+	}
+	if !carga.Local(p.Requisicao.URL) && !confirmado {
+		m.confirmando = true
+		return m
+	}
+	teste, err := m.iniciar(p)
+	if err != nil {
+		m.aviso = "Não consegui criar o CSV..."
+		return m
+	}
+	m.teste, m.resumo, m.atual = teste, teste.Resumo(), telaTeste
+	return m
+}
+
+// teclaNoTeste para o teste e, depois que ele acaba, volta para os detalhes.
+func (m modelo) teclaNoTeste(tecla string) modelo {
+	acabou := m.resumo.Acabou
+	switch tecla {
+	case "esc", "q":
+		if !acabou {
+			m.teste.Parar()
+			return m
+		}
+		m.atual = telaDetalhes
+	case "enter":
+		if acabou {
+			m.atual = telaDetalhes
+		}
+	}
+	return m
+}
+
+func (m modelo) verDetalhes(t tema) string {
+	p := m.plano()
+	linhas := []string{t.apagar(cortar(p.Requisicao.Metodo+" "+p.Requisicao.URL, m.larguraDoTexto()))}
+	for i, n := range numeros {
+		rotulo, valor := fmt.Sprintf("%-*s", larguraDoRotulo, n.nome), strconv.Itoa(m.valores[i])
+		if i == m.noTeste {
+			linhas = append(linhas, t.destacar(rotulo+"< "+valor+" >"))
+		} else {
+			linhas = append(linhas, t.apagar(rotulo)+valor)
+		}
+	}
+	botao := "Iniciar"
+	if m.confirmando {
+		botao = "Iniciar mesmo assim"
+	}
+	if m.noTeste == botaoIniciar {
+		botao = t.destacar("> " + botao)
+	} else {
+		botao = "  " + botao
+	}
+	if !m.confirmando {
+		botao += t.apagar(" · " + ritmo(p))
+	}
+	return strings.Join(append(linhas, botao), "\n")
+}
+
+func ritmo(p carga.Plano) string {
+	switch porSegundo := p.PorSegundo(); {
+	case porSegundo == 0:
+		return "sem tempo"
+	case porSegundo >= 1:
+		return comVirgula(porSegundo) + " por segundo"
+	default:
+		return "1 a cada " + relogio(p.Duracao/time.Duration(p.Total))
+	}
+}
+
+func (m modelo) tituloDoTeste() string {
+	switch {
+	case !m.resumo.Acabou:
+		return "Testando"
+	case m.resumo.Parado:
+		return "Parado"
+	default:
+		return "Resultado"
+	}
+}
+
+func (m modelo) verTeste(t tema) string {
+	r, largura := m.resumo, m.larguraDoTexto()
+	progresso := fmt.Sprintf("%d de %d em %s", r.Concluidas, r.Total, relogio(r.Decorrido))
+	tempos := "Esperando a primeira resposta."
+	if r.Respondidas() > 0 {
+		tempos = "média " + milissegundos(r.Media) + " · máx. " + milissegundos(r.Maxima)
+	} else if r.Acabou {
+		tempos = "Nenhuma resposta."
+	}
+	linhas := []string{barra(t, r.Concluidas, r.Total, largura), progresso, t.destacar(cortar(codigos(r), largura)), tempos}
+	if r.Acabou {
+		pasta, nome := filepath.Split(r.Arquivo)
+		linhas = append(linhas, t.apagar(cortar("Salvo em "+pasta, largura)), t.apagar(cortarInicio(nome, largura)))
+	}
+	for i := range linhas[:4] {
+		linhas[i] = cortar(linhas[i], largura)
+	}
+	return strings.Join(linhas, "\n")
+}
+
+func barra(t tema, feitas, total, largura int) string {
+	const espacoDoNumero = 5 // " 100%"
+	cheias, porcento := 0, 0
+	if total > 0 {
+		cheias, porcento = (largura-espacoDoNumero)*feitas/total, 100*feitas/total
+	}
+	return t.destacar(strings.Repeat("█", cheias)) + t.apagar(strings.Repeat("░", largura-espacoDoNumero-cheias)) +
+		fmt.Sprintf(" %3d%%", porcento)
+}
+
+// codigos lista as respostas, da mais comum para a mais rara: "200: 90 · 404: 10".
+func codigos(r carga.Resumo) string {
+	var todos []int
+	for codigo := range r.PorCodigo {
+		todos = append(todos, codigo)
+	}
+	slices.SortFunc(todos, func(a, b int) int {
+		return cmp.Or(cmp.Compare(r.PorCodigo[b], r.PorCodigo[a]), cmp.Compare(a, b))
+	})
+	var partes []string
+	for _, codigo := range todos {
+		nome := strconv.Itoa(codigo)
+		if codigo == 0 {
+			nome = "sem resposta"
+		}
+		partes = append(partes, fmt.Sprintf("%s: %d", nome, r.PorCodigo[codigo]))
+	}
+	return strings.Join(partes, " · ")
+}
+
+// relogio mostra 1h02m03s, sem as partes que são zero à esquerda.
+func relogio(d time.Duration) string {
+	d = d.Round(time.Second)
+	h, m, s := int(d.Hours()), int(d.Minutes())%60, int(d.Seconds())%60
+	switch {
+	case h > 0:
+		return fmt.Sprintf("%dh%02dm%02ds", h, m, s)
+	case m > 0:
+		return fmt.Sprintf("%dm%02ds", m, s)
+	}
+	return fmt.Sprintf("%ds", s)
+}
+
+func milissegundos(d time.Duration) string {
+	return comVirgula(float64(d.Microseconds())/1000) + " ms"
+}
+
+// comVirgula usa uma casa decimal, só quando ela não é zero.
+func comVirgula(n float64) string {
+	return strings.Replace(strings.TrimSuffix(strconv.FormatFloat(n, 'f', 1, 64), ".0"), ".", ",", 1)
+}
+
+const (
+	quedaDaAPI    = 5           // falhas seguidas, depois de já ter respondido
+	respostaLenta = time.Second // em média
+)
+
+// reacaoNoTeste escolhe a expressão pelo que a API está fazendo.
+func (m modelo) reacaoNoTeste() (personagem.Humor, string) {
+	r := m.resumo
+	humor := personagem.Focada
+	switch {
+	case r.Erro != nil:
+		return personagem.Assustada, "Não consegui gravar o CSV!"
+	case r.Concluidas > 0 && r.Respondidas() == 0:
+		humor = personagem.Triste
+	case r.SemRespostaJa >= quedaDaAPI:
+		humor = personagem.Morta
+	case r.Concluidas > 0 && 10*r.Erros() >= r.Concluidas:
+		humor = personagem.Assustada
+	case r.Media >= respostaLenta:
+		humor = personagem.Preocupada
+	case r.Parado:
+		return personagem.Neutra, "Paramos no meio."
+	case r.Acabou:
+		humor = personagem.Feliz
+	}
+	return humor, humor.Fala()
+}
+
+// encerrar garante que o CSV fique completo quando o programa fecha no meio.
+func (m modelo) encerrar() {
+	if m.teste != nil {
+		m.teste.Parar()
+		m.teste.Esperar()
+	}
+}
