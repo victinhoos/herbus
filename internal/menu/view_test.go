@@ -36,7 +36,7 @@ func todasAsTelas(base modelo) []modelo {
 	}
 	for _, atual := range []tela{telaRequisicoes, telaFormulario, telaDetalhes, telaTeste} {
 		m := base
-		m.valores = [botaoIniciar]int{1_000_000, 23, 59, 59}
+		m.valores = [botaoIniciar]int{1000, 23, 59, 59}
 		m.resumo = carga.Resumo{Total: 1_000_000, Concluidas: 999_999, PorCodigo: map[int]int{0: 333_333, 200: 333_333, 404: 333_333},
 			Media: 9999 * time.Millisecond, Maxima: 9999 * time.Millisecond, Decorrido: 23 * time.Hour, Acabou: true,
 			Arquivo: "resultados/2026-12-31_15-04-05.000_" + strings.Repeat("a", 40) + ".csv"}

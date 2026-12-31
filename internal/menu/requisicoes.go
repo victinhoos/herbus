@@ -335,7 +335,7 @@ func (m modelo) reacaoNasRequisicoes() (personagem.Humor, string) {
 	case m.atual == telaFormulario:
 		return personagem.Focada, "Como é essa chamada?"
 	case m.atual == telaDetalhes:
-		return personagem.Focada, "Quantas e por quanto tempo?"
+		return personagem.Focada, "Quantas por segundo?"
 	case m.linha == linhaSair:
 		return personagem.Neutra, "Voltar para o menu?"
 	case len(m.lista) == 0:

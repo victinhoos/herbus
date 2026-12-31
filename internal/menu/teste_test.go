@@ -33,9 +33,9 @@ func nosDetalhes(url string) (m modelo, falso *testeFalso, pedido *carga.Plano) 
 
 func TestEscolherTamanhoETempo(t *testing.T) {
 	m, _, pedido := nosDetalhes("http://localhost")
-	m, _ = enviar(m, direita, baixo, direita, baixo, letras("3"), letras("0"), baixo, direita, enter, enter)
-	if m.atual != telaTeste || pedido.Total != 200 || pedido.Duracao != time.Hour+30*time.Minute+11*time.Second {
-		t.Errorf("tela %v, pediu %d em %v (aviso %q)", m.atual, pedido.Total, pedido.Duracao, m.aviso)
+	m, _ = enviar(m, letras("2"), direita, baixo, direita, baixo, letras("3"), letras("0"), baixo, direita, baixo, enter)
+	if m.atual != telaTeste || pedido.PorSegundo != 5 || pedido.Duracao != time.Hour+30*time.Minute+11*time.Second {
+		t.Errorf("tela %v, pediu %d por segundo em %v (aviso %q)", m.atual, pedido.PorSegundo, pedido.Duracao, m.aviso)
 	}
 }
 
@@ -69,6 +69,10 @@ func TestMudarNumeros(t *testing.T) {
 func TestAPIDeForaPedeConfirmacao(t *testing.T) {
 	m, _, _ := nosDetalhes("http://exemplo.com")
 	m.noTeste = botaoIniciar
+	if m, _ := enviar(m, enter); m.confirmando || m.aviso == "" {
+		t.Error("100 por segundo passa do limite para uma API de fora")
+	}
+	m.valores[linhaTamanho] = 50
 	m, _ = enviar(m, enter)
 	if m.atual != telaDetalhes || !m.confirmando {
 		t.Fatal("deveria pedir confirmação antes de disparar")

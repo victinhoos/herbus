@@ -30,14 +30,13 @@ var numeros = [botaoIniciar]struct {
 	maximo int
 	passos []int
 }{
-	linhaTamanho: {"Tamanho", carga.MaximoDeRequisicoes, []int{1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000,
-		5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, carga.MaximoDeRequisicoes}},
+	linhaTamanho:  {"Tamanho", carga.LimiteLocal, []int{1, 2, 5, 10, 20, 50, 100, 200, 500, carga.LimiteLocal}},
 	linhaHoras:    {"Horas", 23, nil},
 	linhaMinutos:  {"Minutos", 59, nil},
 	linhaSegundos: {"Segundos", 59, nil},
 }
 
-// valoresIniciais pedem um teste pequeno: 100 requisições em 10 segundos.
+// valoresIniciais pedem 100 requisições por segundo, durante 10 segundos.
 var valoresIniciais = [botaoIniciar]int{linhaTamanho: 100, linhaSegundos: 10}
 
 // Teste é um teste de carga em andamento.
@@ -64,7 +63,7 @@ func (m modelo) plano() carga.Plano {
 	v := m.valores
 	return carga.Plano{
 		Requisicao: m.lista[m.escolhida],
-		Total:      v[linhaTamanho],
+		PorSegundo: v[linhaTamanho],
 		Duracao: time.Duration(v[linhaHoras])*time.Hour + time.Duration(v[linhaMinutos])*time.Minute +
 			time.Duration(v[linhaSegundos])*time.Second,
 	}
@@ -207,20 +206,9 @@ func (m modelo) verDetalhes(t tema) string {
 		botao = "  " + botao
 	}
 	if !m.confirmando {
-		botao += t.apagar(" · " + ritmo(p))
+		botao += t.apagar(fmt.Sprintf(" · %d no total", p.Total()))
 	}
 	return strings.Join(append(linhas, botao), "\n")
-}
-
-func ritmo(p carga.Plano) string {
-	switch porSegundo := p.PorSegundo(); {
-	case porSegundo == 0:
-		return "sem tempo"
-	case porSegundo >= 1:
-		return comVirgula(porSegundo) + " por segundo"
-	default:
-		return "1 a cada " + relogio(p.Duracao/time.Duration(p.Total))
-	}
 }
 
 func (m modelo) tituloDoTeste() string {

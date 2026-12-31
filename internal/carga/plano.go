@@ -23,14 +23,15 @@ const (
 
 	// Limites por segundo. Fora do computador, o teste pode derrubar o serviço dos
 	// outros ou parecer um ataque, então o limite é bem menor.
-	limiteLocal = 1000
+	LimiteLocal = 1000
 	limiteFora  = 50
 )
 
-// Plano é o teste pedido: o total de requisições, distribuído ao longo da duração.
+// Plano é o teste pedido: a cada segundo da duração, dispara PorSegundo requisições
+// ao mesmo tempo.
 type Plano struct {
 	Requisicao requisicao.Requisicao
-	Total      int
+	PorSegundo int
 	Duracao    time.Duration
 }
 
@@ -41,28 +42,25 @@ func (p Plano) Validar() error {
 	}
 	limite := limiteFora
 	if Local(p.Requisicao.URL) {
-		limite = limiteLocal
+		limite = LimiteLocal
 	}
 	switch {
-	case p.Total <= 0:
+	case p.PorSegundo <= 0:
 		return errors.New("Falta o tamanho do teste.")
-	case p.Total > MaximoDeRequisicoes:
-		return errors.New("O tamanho passou do limite.")
 	case p.Duracao <= 0:
 		return errors.New("Falta o tempo do teste.")
-	case p.PorSegundo() > float64(limite):
+	case p.PorSegundo > limite:
 		return fmt.Errorf("O limite é %d por segundo.", limite)
+	case p.Total() > MaximoDeRequisicoes:
+		return errors.New("Passou de 1 milhão no total.")
 	}
 	return nil
 }
 
-// PorSegundo é o ritmo do teste.
-func (p Plano) PorSegundo() float64 {
-	if p.Duracao <= 0 {
-		return 0
-	}
-	return float64(p.Total) / p.Duracao.Seconds()
-}
+// Total é quantas requisições o teste dispara até o fim.
+func (p Plano) Total() int { return p.PorSegundo * p.rodadas() }
+
+func (p Plano) rodadas() int { return int(p.Duracao / time.Second) }
 
 // Local diz se o endereço é deste computador.
 func Local(endereco string) bool {

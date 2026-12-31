@@ -7,10 +7,11 @@ import (
 	"time"
 )
 
-const (
-	simultaneas = 200                    // requisições esperando resposta ao mesmo tempo
-	folga       = 100 * time.Millisecond // atraso que ainda é recuperado
-)
+const folga = 100 * time.Millisecond // atraso que ainda é recuperado
+
+// simultaneas é o máximo de requisições esperando resposta ao mesmo tempo. Sem ele,
+// uma API travada acumularia conexões até faltar memória. Só os testes mudam.
+var simultaneas = 2000
 
 // Teste é um teste em andamento. Os métodos podem ser chamados de qualquer goroutine.
 type Teste struct {
@@ -67,7 +68,7 @@ func Iniciar(p Plano, pasta string) (*Teste, error) {
 	}
 	ctx, parar := context.WithCancel(context.Background())
 	t := &Teste{plano: p, csv: csv, parar: parar, inicio: agora, fim: make(chan struct{})}
-	t.resumo = Resumo{Total: p.Total, PorCodigo: map[int]int{}, Arquivo: csv.nome}
+	t.resumo = Resumo{Total: p.Total(), PorCodigo: map[int]int{}, Arquivo: csv.nome}
 
 	resultados := make(chan Resultado, simultaneas)
 	go t.disparar(ctx, resultados)
@@ -100,44 +101,49 @@ func (t *Teste) Resumo() Resumo {
 	return r
 }
 
-// disparar envia uma requisição a cada intervalo, sem esperar a resposta da anterior:
-// se esperasse, uma API lenta diminuiria a própria carga.
+// disparar solta uma rodada por segundo, com todas as requisições juntas. Ela não
+// espera a rodada anterior: se esperasse, uma API lenta diminuiria a própria carga.
 func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 	var emVoo sync.WaitGroup
 	defer func() {
 		emVoo.Wait()
 		close(resultados)
 	}()
-	envio, cancelar := context.WithDeadline(ctx, t.inicio.Add(t.plano.Duracao+folga))
+	envio, cancelar := context.WithDeadline(ctx, t.inicio.Add(t.plano.Duracao))
 	defer cancelar()
 
 	cliente := novoCliente()
 	defer cliente.CloseIdleConnections()
 	vagas := make(chan struct{}, simultaneas)
-	intervalo := t.plano.Duracao / time.Duration(t.plano.Total)
-	proximo := t.inicio
-	for i := 1; i <= t.plano.Total; i++ {
-		// Um atraso grande não é compensado, porque viraria uma rajada acima do limite.
-		if limite := time.Now().Add(-folga); proximo.Before(limite) {
-			proximo = limite
+	proxima := t.inicio
+	numero := 0
+	for range t.plano.rodadas() {
+		// Um atraso grande não é compensado, porque juntaria rodadas acima do limite.
+		if limite := time.Now().Add(-folga); proxima.Before(limite) {
+			proxima = limite
 		}
-		if !dormir(envio, time.Until(proximo)) {
+		if !dormir(envio, time.Until(proxima)) {
 			return
 		}
-		select {
-		case vagas <- struct{}{}:
-		case <-envio.Done():
-			return
+		for range t.plano.PorSegundo {
+			select {
+			case vagas <- struct{}{}:
+			case <-envio.Done():
+				return
+			}
+			numero++
+			n := numero
+			emVoo.Add(1)
+			go func() {
+				defer emVoo.Done()
+				r := chamar(ctx, cliente, t.plano.Requisicao, n)
+				<-vagas
+				resultados <- r
+			}()
 		}
-		emVoo.Add(1)
-		go func() {
-			defer emVoo.Done()
-			r := chamar(ctx, cliente, t.plano.Requisicao, i)
-			<-vagas
-			resultados <- r
-		}()
-		proximo = proximo.Add(intervalo)
+		proxima = proxima.Add(time.Second)
 	}
+	<-envio.Done() // o último segundo também conta no tempo pedido
 }
 
 // dormir devolve false se o contexto acabar antes.
