@@ -5,7 +5,8 @@
 //   - Update: recebe um evento (tecla, resize) e devolve o novo estado
 //   - View:   transforma o estado em texto (fica em view.go)
 //
-// A tela Config fica em config.go, as cores em tema.go e o nome HERBUS em logo.go.
+// A tela Config fica em config.go, as cores em tema.go, o nome HERBUS em logo.go
+// e as transições em transicao.go.
 package menu
 
 import (
@@ -20,9 +21,10 @@ import (
 
 // A animação avança um quadro a cada intervalo.
 const (
-	intervalo     = 100 * time.Millisecond
-	quadrosPiscar = 40  // pisca a cada 4 segundos
-	quadrosSono   = 300 // dorme após 30 segundos sem teclas
+	intervalo      = 50 * time.Millisecond
+	quadrosPiscar  = int(4 * time.Second / intervalo)        // tempo entre as piscadas
+	quadrosFechado = int(200 * time.Millisecond / intervalo) // olhos fechados em cada uma
+	quadrosSono    = int(30 * time.Second / intervalo)       // sem teclas, ela dorme
 )
 
 // tela indica o que está sendo mostrado no painel da esquerda.
@@ -65,6 +67,7 @@ type modelo struct {
 	galeria     personagem.Humor // expressão exibida em telaExpressoes
 	quadro      int              // quadro atual da animação
 	ultimaTecla int              // quadro em que a última tecla foi apertada
+	transicoes
 }
 
 // quadroMsg avisa que é hora de avançar a animação.
@@ -91,8 +94,14 @@ func Executar(cfg config.Config, salvar func(config.Config) error) error {
 // Init dispara o primeiro quadro. Depois, cada quadro agenda o seguinte.
 func (m modelo) Init() tea.Cmd { return proximoQuadro() }
 
-// Update trata um evento por vez. Como m é uma cópia, alteramos e devolvemos.
+// Update trata um evento por vez e anima o que ele mudou.
 func (m modelo) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	novo, cmd := m.tratar(msg)
+	return novo.animar(m), cmd
+}
+
+// tratar aplica o evento. Como m é uma cópia, alteramos e devolvemos.
+func (m modelo) tratar(msg tea.Msg) (modelo, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.largura, m.altura = msg.Width, msg.Height
@@ -112,7 +121,7 @@ func (m modelo) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m modelo) teclaNoMenu(tecla string) (tea.Model, tea.Cmd) {
+func (m modelo) teclaNoMenu(tecla string) (modelo, tea.Cmd) {
 	switch tecla {
 	case "up", "k":
 		// Somar len(itens) evita índice negativo e faz o cursor dar a volta.
@@ -133,7 +142,7 @@ func (m modelo) teclaNoMenu(tecla string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m modelo) teclaNaTela(tecla string) (tea.Model, tea.Cmd) {
+func (m modelo) teclaNaTela(tecla string) (modelo, tea.Cmd) {
 	if tecla == "esc" || tecla == "backspace" || tecla == "q" {
 		m.atual = telaMenu
 		return m, nil
@@ -173,9 +182,9 @@ func (m modelo) reacao() (personagem.Humor, string) {
 	}
 }
 
-// piscando fecha os olhos nos dois últimos quadros de cada ciclo.
+// piscando fecha os olhos nos últimos quadros de cada ciclo.
 func (m modelo) piscando() bool {
-	return m.quadro%quadrosPiscar >= quadrosPiscar-2
+	return m.quadro%quadrosPiscar >= quadrosPiscar-quadrosFechado
 }
 
 // segundos é o tempo de animação, que faz o cabelo balançar.

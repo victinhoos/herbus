@@ -22,9 +22,13 @@ const (
 
 // View só desenha: não altera estado nem toma decisões do programa.
 func (m modelo) View() string {
+	c := m.cenaAtual()
+	return m.varrer(m.desenhar(c), c)
+}
+
+func (m modelo) desenhar(c cena) string {
 	t := temas[indiceDoTema(m.cfg.Tema)]
-	humor, fala := m.reacao()
-	saida := m.painel(t, fala)
+	saida := m.painel(t, c.fala)
 
 	livre := m.largura - lipgloss.Width(saida) - espacoEntre
 	nome := logoAoLado(livre)
@@ -34,7 +38,7 @@ func (m modelo) View() string {
 		saida = lipgloss.JoinVertical(lipgloss.Center, emCima, "", saida)
 	}
 
-	arte := personagem.Desenhar(humor, m.piscando(), m.segundos(), livre, m.altura)
+	arte := personagem.Desenhar(c.humor, c.piscando, m.segundos(), livre, m.altura)
 	if arte != "" {
 		arte = lipgloss.Place(livre, m.altura, lipgloss.Left, lipgloss.Center, arte)
 		espaco := strings.Repeat(" ", espacoEntre)
