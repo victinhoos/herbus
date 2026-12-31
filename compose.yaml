@@ -1,0 +1,23 @@
+# Montar e abrir: docker compose run --rm --build herbus
+services:
+  herbus:
+    build: .
+    image: herbus
+    # O Herbus é um menu, então precisa de um terminal.
+    stdin_open: true
+    tty: true
+    # Usa a rede do computador. Sem isso, "localhost" seria o próprio contêiner, e
+    # não a API que está rodando aqui.
+    network_mode: host
+    # Os CSVs ficam no nome do usuário, e não do root.
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      TERM: ${TERM:-xterm-256color}
+      COLORTERM: ${COLORTERM:-truecolor}
+    volumes:
+      - ./resultados:/dados/resultados
+      - config:/dados/config # requisições salvas, cor e fonte
+      - /etc/localtime:/etc/localtime:ro # horário certo nos CSVs
+
+volumes:
+  config:

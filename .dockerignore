@@ -1,0 +1,14 @@
+# Só o código entra na imagem
+.git
+.gitignore
+.dockerignore
+Dockerfile
+compose.yaml
+compose.override.yaml
+.env
+.env.*
+.vscode
+.idea
+resultados
+herbus
+*.exe
