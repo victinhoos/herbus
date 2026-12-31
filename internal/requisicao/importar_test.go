@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -91,6 +93,58 @@ func TestArquivosDeExemplo(t *testing.T) {
 		dados, err := LerDados(r.Dados)
 		if err != nil || !r.UsaDados(dados) {
 			t.Errorf("%s não usa %s (%v)", r.Nome, r.Dados, err)
+		}
+	}
+}
+
+// O guia ensina uma IA a criar os arquivos, então os exemplos dele precisam importar e
+// a tabela de tags precisa estar completa.
+func TestGuiaParaIA(t *testing.T) {
+	conteudo, err := os.ReadFile("../../GUIA-PARA-IA.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guia := strings.ReplaceAll(string(conteudo), "\r\n", "\n")
+	for _, tag := range Tags {
+		if !strings.Contains(guia, "| `"+tag.Nome+"` |") {
+			t.Errorf("falta a tag %s", tag.Nome)
+		}
+	}
+	for _, metodo := range Metodos {
+		if !strings.Contains(guia, "`"+metodo+"`") {
+			t.Errorf("falta o método %s", metodo)
+		}
+	}
+	bloco := func(tipo string) [][]string {
+		return regexp.MustCompile("(?s)```"+tipo+"\n(.*?)```").FindAllStringSubmatch(guia, -1)
+	}
+	csvs, jsons := bloco("csv"), bloco("json")
+	if len(csvs) != 1 || len(jsons) != 2 {
+		t.Fatalf("%d csv e %d json", len(csvs), len(jsons))
+	}
+	pasta := t.TempDir()
+	escrever(t, pasta, "logins.csv", csvs[0][1])
+	var todas []Requisicao
+	for _, j := range jsons {
+		lista, err := LerRequisicoes(escrever(t, pasta, "guia.json", j[1]))
+		if err != nil || len(lista) == 0 {
+			t.Fatalf("lista %v, erro %v em:\n%s", lista, err, j[1])
+		}
+		todas = append(todas, lista...)
+	}
+	for _, r := range todas {
+		var dados Dados
+		if r.Dados != "" {
+			if dados, err = LerDados(r.Dados); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cheia, _ := r.Preencher(1, dados)
+		if len(cheia.Corpo) > 0 && !json.Valid(cheia.Corpo) || strings.Contains(string(cheia.Corpo), `"@`) {
+			t.Errorf("%s enviaria %s", r.Nome, cheia.Corpo)
+		}
+		if r.Nome == "Entrar" && string(cheia.Corpo) != `{"usuario": "ana", "senha": "SENHA_DE_TESTE_1", "loja": 1}` {
+			t.Errorf("corpo = %s", cheia.Corpo)
 		}
 	}
 }
