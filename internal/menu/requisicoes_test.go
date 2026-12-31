@@ -2,10 +2,14 @@ package menu
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
+	"herbus/internal/config"
+	"herbus/internal/letreiro"
 	"herbus/internal/requisicao"
 )
 
@@ -109,5 +113,31 @@ func TestCampo(t *testing.T) {
 	}
 	if c.texto != "ã" || c.cursor != 1 {
 		t.Errorf("campo = %+v", c)
+	}
+}
+
+func TestTituloAcompanhaONome(t *testing.T) {
+	m := comRequisicoes(nil)
+	m, _ = enviar(m, tea.WindowSizeMsg{Width: 150, Height: 26}, enter)
+	if titulo := m.tituloDoFormulario(); titulo != "Nova" {
+		t.Errorf("sem nome, título = %q", titulo)
+	}
+	for _, passo := range []struct{ digita, quer string }{{"L", "L"}, {"o", "Lo"}, {"gin", "Login"}} {
+		if m, _ = enviar(m, letras(passo.digita)); m.tituloDoFormulario() != passo.quer {
+			t.Errorf("título = %q, quer %q", m.tituloDoFormulario(), passo.quer)
+		}
+	}
+
+	m.cfg = config.Config{FonteGrande: true}
+	if titulo := m.tituloDoFormulario(); titulo != letreiro.Escrever("Login") {
+		t.Errorf("na fonte grande, título:\n%s", titulo)
+	}
+	// Comprido demais ou com letras sem desenho: volta para a fonte normal.
+	for _, resto := range []string{" 日本", strings.Repeat(" muito longo", 9) + " fim"} {
+		longo, _ := enviar(m, letras(resto))
+		titulo := longo.tituloDoFormulario()
+		if !strings.HasSuffix(titulo, resto[len(resto)-3:]) || lipgloss.Height(titulo) != 2 || lipgloss.Width(titulo) > longo.larguraDoTexto() {
+			t.Errorf("título = %q", titulo)
+		}
 	}
 }

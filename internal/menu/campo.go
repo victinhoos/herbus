@@ -99,3 +99,15 @@ func cortar(texto string, largura int) string {
 	}
 	return lipgloss.NewStyle().MaxWidth(largura-1).Render(texto) + "…"
 }
+
+// cortarInicio é como cortar, mas mantém o fim do texto.
+func cortarInicio(texto string, largura int) string {
+	if lipgloss.Width(texto) <= largura {
+		return texto
+	}
+	letras := []rune(texto)
+	for len(letras) > 0 && lipgloss.Width(string(letras)) >= largura {
+		letras = letras[1:]
+	}
+	return "…" + string(letras)
+}

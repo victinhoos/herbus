@@ -90,11 +90,7 @@ func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 	case telaRequisicoes:
 		return m.escrever("Requisições"), m.verLista(t), "←/→ já criadas · ↑/↓ mover\nenter escolher · esc voltar"
 	case telaFormulario:
-		titulo = "Editar"
-		if m.criando() {
-			titulo = "Nova"
-		}
-		return m.escrever(titulo), m.verFormulario(t), "↑/↓ campo · ←/→ mover\nctrl+s salvar · esc cancelar"
+		return m.tituloDoFormulario(), m.verFormulario(t), "↑/↓ campo · ←/→ mover\nctrl+s salvar · esc cancelar"
 	case telaDetalhes:
 		return m.escrever("Requisição"), m.verDetalhes(t), "e editar · x apagar\nesc voltar"
 	case telaHistorico:

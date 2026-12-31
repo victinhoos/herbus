@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"herbus/internal/letreiro"
 	"herbus/internal/personagem"
 	"herbus/internal/requisicao"
 )
@@ -283,6 +284,32 @@ func (m modelo) verDetalhes(t tema) string {
 		t.destacar(cortar(r.Metodo+" "+r.URL, largura)) + "\n" +
 		t.apagar(fmt.Sprintf("%d cabeçalho(s), %s", len(r.Cabecalhos), corpo)) + "\n" +
 		"Falta construir o teste."
+}
+
+// tituloDoFormulario repete o nome enquanto ele é digitado.
+func (m modelo) tituloDoFormulario() string {
+	nome := strings.TrimSpace(m.campos[campoNome].texto)
+	switch {
+	case nome == "" && m.criando():
+		nome = "Nova"
+	case nome == "":
+		nome = "Editar"
+	}
+	largura := m.larguraDoTexto()
+	if m.fonteGrande() && letreiro.Conhece(nome) {
+		if grande := m.escrever(nome); lipgloss.Width(grande) <= largura {
+			return grande
+		}
+	}
+	if m.foco == campoNome {
+		nome = cortarInicio(nome, largura) // quem digita olha para o fim
+	} else {
+		nome = cortar(nome, largura)
+	}
+	if m.fonteGrande() {
+		nome = "\n" + nome // ocupa as mesmas duas linhas, para os campos não pularem
+	}
+	return nome
 }
 
 func (m modelo) verFormulario(t tema) string {

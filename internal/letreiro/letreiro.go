@@ -42,6 +42,16 @@ func lerFolhas(folhas []string) map[rune]letra {
 	return lidas
 }
 
+// Conhece diz se todas as letras do texto têm desenho.
+func Conhece(texto string) bool {
+	for _, r := range texto {
+		if _, existe := letras[r]; !existe {
+			return false
+		}
+	}
+	return true
+}
+
 // Escrever devolve o texto desenhado em duas linhas de caracteres braille. Elas têm
 // 8 pontos de altura, e o que sobra separa este texto do que vier embaixo.
 func Escrever(texto string) string {
