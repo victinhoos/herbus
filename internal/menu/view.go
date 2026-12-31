@@ -108,7 +108,7 @@ func (m modelo) conteudo(t tema) (titulo, corpo, ajuda string) {
 		return m.escrever(m.galeria.String()), "Quando: " + m.galeria.Situacao(), "←/→ trocar · esc voltar"
 	default:
 		titulo = lipgloss.JoinHorizontal(lipgloss.Bottom, m.escrever("Painel"), " de Controle")
-		return titulo, m.listaDeItens(t), "↑/↓ navegar · enter escolher\ne expressões"
+		return titulo, m.listaDeItens(t), "↑/↓ navegar · enter escolher\ne expressões · esc fechar"
 	}
 }
 

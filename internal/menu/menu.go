@@ -171,7 +171,7 @@ func (m modelo) teclaNoMenu(tecla string) (modelo, tea.Cmd) {
 		m.atual = destino
 	case "e":
 		m.atual = telaExpressoes
-	case "q":
+	case "esc", "q":
 		return m, tea.Quit
 	}
 	return m, nil

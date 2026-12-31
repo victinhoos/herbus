@@ -135,3 +135,21 @@ func TestPersonagemSeAdaptaAoTerminal(t *testing.T) {
 		})
 	}
 }
+
+func TestEscFechaSoNoMenu(t *testing.T) {
+	esc := tea.KeyMsg{Type: tea.KeyEsc}
+	fecha := func(cmd tea.Cmd) bool {
+		if cmd == nil {
+			return false
+		}
+		_, sim := cmd().(tea.QuitMsg)
+		return sim
+	}
+	if _, cmd := enviar(modelo{}, esc); !fecha(cmd) {
+		t.Error("no menu, esc deveria fechar o programa")
+	}
+	m, _ := enviar(modelo{}, baixo, enter) // abre o Histórico
+	if m, cmd := enviar(m, esc); fecha(cmd) || m.atual != telaMenu {
+		t.Errorf("em outra tela, esc deveria só voltar ao menu; tela %v", m.atual)
+	}
+}
