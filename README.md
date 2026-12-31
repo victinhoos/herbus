@@ -19,22 +19,69 @@ Fiz este projeto para aprender Go na prática: concorrência, HTTP, testes e int
 - **Envia arquivos**, como PDF e fotos.
 - **Importa requisições de um `.json`**, que uma IA pode escrever para você com o [guia](GUIA-PARA-IA.md).
 
-## Como abrir
+## Como instalar
 
-Precisa do [Go](https://go.dev/dl) 1.26 ou do [Docker](https://docs.docker.com/get-docker).
+Escolha **um** dos dois jeitos: com o Go ou com o Docker. Nos dois, você também precisa do [Git](https://git-scm.com/downloads).
 
-```bash
-git clone https://github.com/victinhoos/herbus.git
-cd herbus
-./iniciar.sh
-```
+### Linux
 
-| Sistema | Com o Go | Com o Docker |
-|---|---|---|
-| Linux | `./iniciar.sh` | `./iniciar.sh docker` |
-| Windows | `iniciar.bat` | `iniciar.bat docker` |
+1. Instale o [Go](https://go.dev/doc/install) 1.26 ou mais novo, **ou** o [Docker](https://docs.docker.com/engine/install/). Para conferir:
 
-A janela do terminal precisa de pelo menos 42 colunas por 14 linhas. A personagem aparece quando sobra espaço ao lado.
+   ```bash
+   go version
+   ```
+
+2. Baixe o Herbus:
+
+   ```bash
+   git clone https://github.com/victinhoos/herbus.git
+   cd herbus
+   ```
+
+3. Abra:
+
+   ```bash
+   ./iniciar.sh
+   ```
+
+   Com o Docker, use `./iniciar.sh docker`.
+
+### Windows
+
+1. Instale o [Go](https://go.dev/dl) 1.26 ou mais novo (o arquivo `.msi`), **ou** o [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Depois, feche o terminal e abra outro, para ele encontrar o programa novo.
+
+2. No **Terminal do Windows**, baixe o Herbus:
+
+   ```bat
+   git clone https://github.com/victinhoos/herbus.git
+   cd herbus
+   ```
+
+3. Abra com dois cliques em `iniciar.bat` ou pelo terminal:
+
+   ```bat
+   .\iniciar.bat
+   ```
+
+   Com o Docker, abra o Docker Desktop antes e use `.\iniciar.bat docker`.
+
+A primeira vez demora mais, porque ele baixa as dependências e compila. Nas próximas, o mesmo comando abre rápido.
+
+### Se algo der errado
+
+| O que aparece | O que fazer |
+|---|---|
+| "Instale o Go ou o Docker para abrir o Herbus" | Nenhum dos dois foi encontrado. Instale um e abra outro terminal |
+| "O Docker está fechado, ou o seu usuário não pode usá-lo" | Abra o Docker. No Linux, o seu usuário precisa [ter permissão](https://docs.docker.com/engine/install/linux-postinstall/) |
+| `Permission denied` ao abrir o `iniciar.sh` | Rode `chmod +x iniciar.sh` |
+| A personagem não aparece | Aumente a janela do terminal ou diminua a fonte |
+| "a API Hello World não abriu" | Já há outro Herbus aberto, ou outro programa usa a porta 8099 |
+
+A janela precisa de pelo menos 42 colunas por 14 linhas.
+
+### Atualizar e remover
+
+Para atualizar, rode `git pull` na pasta do Herbus e abra de novo. Para remover, apague a pasta. As requisições salvas ficam na sua pasta de configurações (no Linux, `~/.config/herbus`).
 
 ## Primeiro teste
 
