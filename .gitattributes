@@ -1,0 +1,3 @@
+# Cada sistema só entende o seu fim de linha
+*.sh text eol=lf
+*.bat text eol=crlf
