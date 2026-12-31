@@ -9,11 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"herbus/internal/carga"
 	"herbus/internal/personagem"
 )
 
-// As linhas da tela de detalhes, na ordem em que aparecem. A última é o botão.
+// Os campos da tela de detalhes, na ordem em que ↑/↓ passam por eles. O último é o
+// botão.
 const (
 	linhaTamanho = iota
 	linhaHoras
@@ -23,7 +26,7 @@ const (
 	totalNoTeste
 )
 
-// numeros descreve os campos que são números. As setas passam pelos passos do
+// numeros descreve os campos que são números. ←/→ passam pelos passos do
 // tamanho, e o tempo muda de um em um.
 var numeros = [botaoIniciar]struct {
 	nome   string
@@ -35,6 +38,8 @@ var numeros = [botaoIniciar]struct {
 	linhaMinutos:  {"Minutos", 59, nil},
 	linhaSegundos: {"Segundos", 59, nil},
 }
+
+const larguraDaColuna = 8 // "Segundos", o nome mais comprido
 
 // valoresIniciais pedem 100 requisições por segundo, durante 10 segundos.
 var valoresIniciais = [botaoIniciar]int{linhaTamanho: 100, linhaSegundos: 10}
@@ -51,7 +56,7 @@ type ensaio struct {
 	iniciar func(carga.Plano) (Teste, error)
 
 	valores     [botaoIniciar]int
-	noTeste     int  // linha selecionada
+	noTeste     int  // campo selecionado
 	digitando   bool // o próximo número continua o valor, em vez de começar outro
 	confirmando bool // a API é de fora, e falta o segundo enter
 
@@ -83,9 +88,9 @@ func (m modelo) teclaNosDetalhes(tecla string) modelo {
 	switch tecla {
 	case "esc", "q":
 		m.atual = telaRequisicoes
-	case "up", "k":
+	case "up", "k", "shift+tab":
 		m.noTeste = (m.noTeste - 1 + totalNoTeste) % totalNoTeste
-	case "down", "j":
+	case "down", "j", "tab":
 		m.noTeste = (m.noTeste + 1) % totalNoTeste
 	case "left", "h":
 		m = m.mudarValor(-1)
@@ -187,15 +192,22 @@ func (m modelo) teclaNoTeste(tecla string) modelo {
 
 func (m modelo) verDetalhes(t tema) string {
 	p := m.plano()
-	linhas := []string{t.apagar(cortar(p.Requisicao.Metodo+" "+p.Requisicao.URL, m.larguraDoTexto()))}
-	for i, n := range numeros {
-		rotulo, valor := fmt.Sprintf("%-*s", larguraDoRotulo, n.nome), strconv.Itoa(m.valores[i])
+	endereco := t.apagar(cortar(p.Requisicao.Metodo+" "+p.Requisicao.URL, m.larguraDoTexto()))
+	tamanho := m.verNumero(t, linhaTamanho, strconv.Itoa(m.valores[linhaTamanho]))
+
+	// O tempo é um relógio: os nomes em cima e os números embaixo.
+	var nomes, tempos []string
+	for i := linhaHoras; i <= linhaSegundos; i++ {
+		coluna := lipgloss.NewStyle().Width(larguraDaColuna).Align(lipgloss.Center)
+		nome := t.apagar(numeros[i].nome)
 		if i == m.noTeste {
-			linhas = append(linhas, t.destacar(rotulo+"< "+valor+" >"))
-		} else {
-			linhas = append(linhas, t.apagar(rotulo)+valor)
+			nome = t.destacar(numeros[i].nome)
 		}
+		nomes = append(nomes, coluna.Render(nome))
+		tempos = append(tempos, coluna.Render(m.verNumero(t, i, fmt.Sprintf("%02d", m.valores[i]))))
 	}
+	divisa := t.apagar(" │ ")
+
 	botao := "Iniciar"
 	if m.confirmando {
 		botao = "Iniciar mesmo assim"
@@ -208,7 +220,30 @@ func (m modelo) verDetalhes(t tema) string {
 	if !m.confirmando {
 		botao += t.apagar(fmt.Sprintf(" · %d no total", p.Total()))
 	}
-	return strings.Join(append(linhas, botao), "\n")
+	return strings.Join([]string{
+		endereco,
+		m.rotulo(t, linhaTamanho) + tamanho + t.apagar(" por segundo"),
+		"",
+		strings.Join(nomes, divisa),
+		strings.Join(tempos, divisa),
+		botao,
+	}, "\n")
+}
+
+func (m modelo) rotulo(t tema, campo int) string {
+	nome := fmt.Sprintf("%-*s", larguraDoRotulo, numeros[campo].nome)
+	if campo == m.noTeste {
+		return t.destacar(nome)
+	}
+	return t.apagar(nome)
+}
+
+// verNumero põe o número entre colchetes quando é ele que ←/→ mudam.
+func (m modelo) verNumero(t tema, campo int, numero string) string {
+	if campo == m.noTeste {
+		return t.destacar("[" + numero + "]")
+	}
+	return " " + numero + " "
 }
 
 func (m modelo) tituloDoTeste() string {
