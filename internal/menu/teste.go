@@ -290,7 +290,7 @@ func (m modelo) verTeste(t tema) string {
 	progresso := fmt.Sprintf("%d de %d em %s", r.Concluidas, r.Total, relogio(r.Decorrido))
 	tempos := "Esperando a primeira resposta."
 	if r.Respondidas() > 0 {
-		tempos = "média " + milissegundos(r.Media) + " · máx. " + milissegundos(r.Maxima)
+		tempos = "média " + emTempo(r.Media) + " · máx. " + emTempo(r.Maxima)
 	} else if r.Acabou {
 		tempos = "Nenhuma resposta."
 	}
@@ -298,11 +298,22 @@ func (m modelo) verTeste(t tema) string {
 	if r.Acabou {
 		pasta, nome := filepath.Split(r.Arquivo)
 		linhas = append(linhas, t.apagar(cortar("Salvo em "+pasta, largura)), t.apagar(cortarInicio(nome, largura)))
+	} else {
+		linhas = append(linhas, t.apagar(cortar(agora(r), largura)))
 	}
 	for i := range linhas[:4] {
 		linhas[i] = cortar(linhas[i], largura)
 	}
 	return strings.Join(linhas, "\n")
+}
+
+// agora mostra os números por trás da expressão da personagem.
+func agora(r carga.Resumo) string {
+	erros := 0
+	if r.Recente.Concluidas > 0 {
+		erros = 100 * r.Recente.Erros / r.Recente.Concluidas
+	}
+	return fmt.Sprintf("fila %d · erros %d%% · %s", r.Atrasadas, erros, emTempo(r.Recente.Media))
 }
 
 func barra(t tema, feitas, total, largura int) string {
@@ -348,7 +359,11 @@ func relogio(d time.Duration) string {
 	return fmt.Sprintf("%ds", s)
 }
 
-func milissegundos(d time.Duration) string {
+// emTempo usa milissegundos e passa para segundos a partir de um, para caber em janelas estreitas.
+func emTempo(d time.Duration) string {
+	if d >= time.Second {
+		return comVirgula(d.Seconds()) + " s"
+	}
 	return comVirgula(float64(d.Microseconds())/1000) + " ms"
 }
 
@@ -357,37 +372,43 @@ func comVirgula(n float64) string {
 	return strings.Replace(strings.TrimSuffix(strconv.FormatFloat(n, 'f', 1, 64), ".0"), ".", ",", 1)
 }
 
-const (
-	quedaDaAPI    = 5               // falhas seguidas, depois de já ter respondido
-	respostaLenta = time.Second     // em média
-	embalo        = 3 * time.Second // sem problemas, para ela relaxar
-)
-
-// reacaoNoTeste escolhe a expressão pelo que a API está fazendo.
+// reacaoNoTeste mostra no rosto como a API está agora e, no fim, como ela foi.
 func (m modelo) reacaoNoTeste() (personagem.Humor, string) {
 	r := m.visto
-	humor := personagem.Focada
-	switch {
-	case r.Erro != nil:
+	if r.Erro != nil {
 		return personagem.Assustada, "Não consegui gravar o CSV!"
-	case r.Concluidas > 0 && r.Respondidas() == 0:
-		humor = personagem.Triste
-	case r.SemRespostaJa >= quedaDaAPI:
-		humor = personagem.Morta
-	case r.Concluidas > 0 && 10*r.Erros() >= r.Concluidas:
-		humor = personagem.Assustada
-	case r.Media >= respostaLenta:
-		humor = personagem.Preocupada
-	case r.Erros() > 0 && 100*r.Erros() >= r.Concluidas:
-		return personagem.Preocupada, "Apareceram uns erros..."
-	case r.Parado:
-		return personagem.Neutra, "Paramos no meio."
-	case r.Acabou:
-		humor = personagem.Feliz
-	case r.Respondidas() > 0 && r.Decorrido >= embalo:
-		return personagem.Feliz, "Ela está aguentando bem!"
 	}
-	return humor, humor.Fala()
+	switch saude := r.Saude(); saude {
+	case carga.Muda:
+		return personagem.Triste, personagem.Triste.Fala()
+	case carga.Caiu:
+		return personagem.Morta, personagem.Morta.Fala()
+	case carga.MuitosErros:
+		return personagem.Assustada, personagem.Assustada.Fala()
+	case carga.Gargalo:
+		if r.Acabou {
+			return personagem.Preocupada, "Teve gargalo aos " + relogio(r.GargaloEm) + "."
+		}
+		return personagem.Assustada, "Gargalo! A fila está enorme!"
+	case carga.Piorou:
+		return personagem.Preocupada, "Ficou mais lenta. É gargalo?"
+	case carga.Lenta:
+		return personagem.Preocupada, personagem.Preocupada.Fala()
+	case carga.ComErros:
+		return personagem.Preocupada, "Apareceram uns erros..."
+	default:
+		switch {
+		case r.Parado:
+			return personagem.Neutra, "Paramos no meio."
+		case r.Acabou:
+			return personagem.Feliz, personagem.Feliz.Fala()
+		case saude == carga.Bem && r.GargaloEm > 0:
+			return personagem.Feliz, "Ufa, ela se recuperou!"
+		case saude == carga.Bem:
+			return personagem.Feliz, "Ela está aguentando bem!"
+		}
+		return personagem.Focada, personagem.Focada.Fala()
+	}
 }
 
 // encerrar garante que o CSV fique completo quando o programa fecha no meio.

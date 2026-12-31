@@ -86,17 +86,21 @@ func TestAPIDeForaPedeConfirmacao(t *testing.T) {
 }
 
 func TestReacaoAoTeste(t *testing.T) {
+	certas := map[int]int{200: 100}
 	casos := []struct {
 		quer personagem.Humor
 		r    carga.Resumo
 	}{
 		{personagem.Focada, carga.Resumo{}},
-		{personagem.Focada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}}},
-		{personagem.Feliz, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Acabou: true}},
-		{personagem.Feliz, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Decorrido: embalo}},
-		{personagem.Preocupada, carga.Resumo{Concluidas: 90, PorCodigo: map[int]int{200: 88, 500: 2}, Decorrido: embalo}},
+		{personagem.Feliz, carga.Resumo{Concluidas: 100, PorCodigo: certas, Decorrido: time.Minute}},
+		{personagem.Feliz, carga.Resumo{Concluidas: 100, PorCodigo: certas, Acabou: true}},
+		{personagem.Neutra, carga.Resumo{Concluidas: 100, PorCodigo: certas, Acabou: true, Parado: true}},
+		{personagem.Preocupada, carga.Resumo{Concluidas: 100, PorCodigo: certas, Recente: carga.Janela{Concluidas: 100, Erros: 2}}},
+		{personagem.Preocupada, carga.Resumo{Concluidas: 100, PorCodigo: certas, Recente: carga.Janela{Media: 2 * time.Second}}},
+		{personagem.Preocupada, carga.Resumo{Concluidas: 100, PorCodigo: certas, MediaInicial: time.Millisecond, Recente: carga.Janela{Media: time.Second / 2}}},
+		{personagem.Preocupada, carga.Resumo{Concluidas: 100, PorCodigo: certas, Acabou: true, GargaloEm: time.Second}},
+		{personagem.Assustada, carga.Resumo{Concluidas: 100, PorCodigo: certas, PorSegundo: 10, Atrasadas: 30}},
 		{personagem.Assustada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 5, 404: 4}, Acabou: true}},
-		{personagem.Preocupada, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{200: 9}, Media: 2 * time.Second}},
 		{personagem.Triste, carga.Resumo{Concluidas: 9, PorCodigo: map[int]int{0: 9}, SemRespostaJa: 9}},
 		{personagem.Morta, carga.Resumo{Concluidas: 90, PorCodigo: map[int]int{200: 85, 0: 5}, SemRespostaJa: 5}},
 	}

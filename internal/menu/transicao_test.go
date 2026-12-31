@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"herbus/internal/carga"
 	"herbus/internal/personagem"
 )
 
@@ -93,7 +94,8 @@ func TestExpressaoDoTesteMudaUmaVezPorSegundo(t *testing.T) {
 	m, _ = enviar(m, enter)
 	mudancas, antes := 0, personagem.Focada
 	for i := range 100 { // 5 segundos
-		falso.resumo.Concluidas, falso.resumo.PorCodigo = 100, map[int]int{200: 100 - 20*(i%2), 500: 20 * (i % 2)}
+		falso.resumo.Concluidas, falso.resumo.PorCodigo = 100, map[int]int{200: 100}
+		falso.resumo.Recente = carga.Janela{Concluidas: 100, Erros: 20 * (i % 2)}
 		m, _ = enviar(m, quadroMsg{})
 		if h, _ := m.reacao(); h != antes {
 			mudancas, antes = mudancas+1, h

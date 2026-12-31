@@ -21,9 +21,10 @@ type Teste struct {
 	fim    chan struct{}
 	inicio time.Time
 
-	trava  sync.Mutex // protege o resumo
-	resumo Resumo
-	soma   time.Duration
+	trava   sync.Mutex // protege o que vem abaixo
+	resumo  Resumo
+	soma    time.Duration
+	medidor medidor
 }
 
 // Resumo é a contagem do teste até agora.
@@ -35,6 +36,11 @@ type Resumo struct {
 	Interrompidas int         // canceladas porque o usuário parou
 
 	Media, Maxima time.Duration // só das que tiveram resposta
+	MediaInicial  time.Duration // das primeiras rodadas
+	Recente       Janela
+	PorSegundo    int           // o que foi pedido
+	Atrasadas     int           // sem resposta depois que a rodada seguinte já saiu
+	GargaloEm     time.Duration // quando o primeiro gargalo apareceu; 0 se não houve
 	Decorrido     time.Duration
 	Arquivo       string
 	Parado        bool  // pelo usuário
@@ -68,7 +74,7 @@ func Iniciar(p Plano, pasta string) (*Teste, error) {
 	}
 	ctx, parar := context.WithCancel(context.Background())
 	t := &Teste{plano: p, csv: csv, parar: parar, inicio: agora, fim: make(chan struct{})}
-	t.resumo = Resumo{Total: p.Total(), PorCodigo: map[int]int{}, Arquivo: csv.nome}
+	t.resumo = Resumo{Total: p.Total(), PorSegundo: p.PorSegundo, PorCodigo: map[int]int{}, Arquivo: csv.nome}
 
 	resultados := make(chan Resultado, simultaneas)
 	go t.disparar(ctx, resultados)
@@ -96,7 +102,7 @@ func (t *Teste) Resumo() Resumo {
 	r := t.resumo
 	r.PorCodigo = maps.Clone(r.PorCodigo)
 	if !r.Acabou {
-		r.Decorrido = time.Since(t.inicio)
+		t.medir(&r)
 	}
 	return r
 }
@@ -125,6 +131,7 @@ func (t *Teste) disparar(ctx context.Context, resultados chan<- Resultado) {
 		if !dormir(envio, time.Until(proxima)) {
 			return
 		}
+		t.novaRodada(numero)
 		for range t.plano.PorSegundo {
 			select {
 			case vagas <- struct{}{}:
@@ -199,6 +206,7 @@ func (t *Teste) contar(r Resultado) {
 	}
 	s.Concluidas++
 	s.PorCodigo[r.Codigo]++
+	t.medidor.contar(r, int(time.Since(t.inicio)/time.Second), t.plano.PorSegundo)
 	if r.Codigo == 0 {
 		s.SemRespostaJa++
 		return
